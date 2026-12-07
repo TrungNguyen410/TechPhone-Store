@@ -229,6 +229,11 @@ export default function OrderManagement() {
               <div><small>Ghi chú</small><strong>{selectedOrder.paymentAudit.note || '—'}</strong></div>
             </section>
           )}
+          {selectedOrder.overpaidAmount > 0 && (
+            <p className="admin-overpaid-warning" role="alert">
+              Khách chuyển dư {formatCurrency(selectedOrder.overpaidAmount)} — cần hoàn lại cho khách.
+            </p>
+          )}
           {['bank', 'momo'].includes(selectedOrder.paymentMethod)
             && ['pending', 'failed'].includes(selectedOrder.paymentStatus) && (
               <section className="admin-payment-reconciliation" aria-label="Manual payment reconciliation">

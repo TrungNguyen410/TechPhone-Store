@@ -77,6 +77,23 @@ VITE_DEPLOYMENT_TARGET=local-preview
 - JWT tự động được gắn vào header `Authorization: Bearer <token>`.
 - Phản hồi `401` sẽ xóa phiên đăng nhập và chuyển về `/login`.
 
+## Đăng nhập Google/Facebook, SePay, sổ địa chỉ, tải ảnh
+
+Hướng dẫn từng bước: [`docs/social-login.md`](docs/social-login.md) (Firebase) và [`docs/sepay.md`](docs/sepay.md) (SePay). Tóm tắt:
+
+| Tính năng | Biến cấu hình | Ghi chú |
+|---|---|---|
+| Đăng nhập Google/Facebook (Firebase Authentication) | Backend: `FIREBASE_PROJECT_ID`. Frontend: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | Frontend mở popup bằng `signInWithPopup`, gửi Firebase ID token tới `POST /api/auth/social`; backend tự kiểm tra chữ ký RS256 bằng `jsonwebtoken` rồi cấp JWT của shop. App ID/Secret của Facebook dán vào Firebase console. |
+| Chuyển khoản VietQR | `BANK_NAME`, `BANK_BIN`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_NAME` | Mã QR từ `img.vietqr.io`, nội dung chuyển khoản là mã đơn (`TP…`). |
+| SePay tự xác nhận chuyển khoản | `SEPAY_WEBHOOK_API_KEY` | Webhook `POST /api/payments/sepay/webhook`, chứng thực *API Key*. Không có key thì admin đối soát tay. |
+
+- Nút Google/Facebook chỉ hiện khi frontend có đủ 4 biến `VITE_FIREBASE_*`. Ở chế độ mock có sẵn nút demo.
+- Email Google/Facebook đã thuộc một tài khoản số điện thoại → backend trả 409, không tự gộp. Khách đã vào bằng Google rồi bấm Facebook cùng email → web dùng `linkWithCredential` để gộp vào cùng tài khoản.
+- Tài khoản tạo bằng Google/Facebook chưa có số điện thoại/mật khẩu; có thể đặt mật khẩu trong *Tài khoản → Đặt mật khẩu* rồi đăng nhập bằng email.
+- Khi khởi động, backend tự thay chỉ mục số điện thoại cũ (`user_phone_active_unique`) bằng chỉ mục chỉ áp dụng cho tài khoản có số điện thoại, để nhiều tài khoản mạng xã hội cùng tồn tại.
+- Địa chỉ dùng danh mục hành chính 2 cấp từ 01/07/2025 (34 tỉnh/thành, 3.321 phường/xã) trong `backend/src/data` và `frontend/src/data`. Lần mua đầu tiên địa chỉ được lưu làm mặc định; quản lý tại *Tài khoản → Sổ địa chỉ* (tối đa 10 địa chỉ).
+- Tải ảnh từ máy (sản phẩm, banner, logo, đánh giá, ảnh đại diện): dùng Cloudinary nếu có `VITE_CLOUDINARY_*`, nếu không sẽ lưu vào `UPLOAD_DIR` của backend. Đặt `VITE_SERVER_UPLOAD=false` nếu backend không có ổ đĩa lưu trữ lâu dài.
+
 ## Tài khoản mock
 
 | Vai trò | Số điện thoại | Mật khẩu |

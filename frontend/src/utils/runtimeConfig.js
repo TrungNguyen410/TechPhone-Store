@@ -35,9 +35,18 @@ export const createRuntimeConfig = (env = {}) => {
     deploymentTarget,
     apiUrl,
     siteUrl,
+    // Mặc định bật tải ảnh từ máy lên backend; đặt VITE_SERVER_UPLOAD=false khi backend không có ổ đĩa bền vững.
+    serverUpload: env.VITE_SERVER_UPLOAD !== 'false',
     cloudinary: {
       cloudName: env.VITE_CLOUDINARY_CLOUD_NAME || '',
       uploadPreset: env.VITE_CLOUDINARY_UPLOAD_PRESET || '',
+    },
+    // Cấu hình web app Firebase (đăng nhập Google/Facebook). Đây là giá trị công khai, không phải bí mật.
+    firebase: {
+      apiKey: String(env.VITE_FIREBASE_API_KEY || '').trim(),
+      authDomain: String(env.VITE_FIREBASE_AUTH_DOMAIN || '').trim(),
+      projectId: String(env.VITE_FIREBASE_PROJECT_ID || '').trim(),
+      appId: String(env.VITE_FIREBASE_APP_ID || '').trim(),
     },
   };
 };

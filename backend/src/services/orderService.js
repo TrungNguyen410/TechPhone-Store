@@ -6,8 +6,10 @@ const productRepository = require('../repositories/productRepository');
 const Accessory = require('../models/Accessory');
 const Product = require('../models/Product');
 const voucherService = require('./voucherService');
+const addressService = require('./addressService');
 const withTransaction = require('../utils/withTransaction');
 const { normalizeVietnamesePhone } = require('../utils/phone');
+const { resolveAddressUnits } = require('../utils/vnAddress');
 
 const allowedStatuses = ['pending', 'confirmed', 'shipping', 'delivered', 'completed', 'cancelled'];
 const statusTransitions = {
@@ -39,6 +41,23 @@ class OrderService {
     const phone = normalizeVietnamesePhone(customer.phone);
     if (!phone) throw new AppError('Số điện thoại người nhận không hợp lệ', 422);
     return { ...customer, phone };
+  }
+
+  /**
+   * Chuẩn hóa tỉnh/thành và phường/xã theo danh mục hành chính 2 cấp (từ 01/07/2025).
+   * Địa chỉ mới không còn cấp quận/huyện nên trường district chỉ giữ cho dữ liệu cũ.
+   */
+  withAdministrativeUnits(customer = {}) {
+    const units = resolveAddressUnits({ province: customer.province, ward: customer.ward });
+    if (!units) {
+      throw new AppError('Tỉnh/thành phố hoặc phường/xã không đúng danh mục hành chính mới', 422);
+    }
+    return {
+      ...customer,
+      province: units.province,
+      ward: units.ward,
+      district: String(customer.district || '').trim(),
+    };
   }
 
   buildIdempotencyKey(rawKey, user, customer = {}) {
@@ -225,7 +244,21 @@ class OrderService {
   }
 
   async create(payload, user, metadata = {}) {
-    const customer = this.canonicalCustomer(payload.customer);
+    const order = await this.createOrder(payload, user, metadata);
+    if (user?.id) {
+      try {
+        await addressService.rememberFromOrder(user.id, order.customer, {
+          save: payload.saveAddress === true,
+        });
+      } catch {
+        // Đơn hàng đã tạo thành công; lỗi lưu sổ địa chỉ không được làm hỏng luồng đặt hàng.
+      }
+    }
+    return order;
+  }
+
+  async createOrder(payload, user, metadata = {}) {
+    const customer = this.withAdministrativeUnits(this.canonicalCustomer(payload.customer));
     const paymentMethod = payload.paymentMethod || 'cod';
     const requestFingerprint = this.buildRequestFingerprint({
       ...payload,

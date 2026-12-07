@@ -24,9 +24,9 @@ describe('Orders and dashboard APIs', () => {
       email: 'checkout@example.com',
       phone: '0912345678',
       address: '1 Nguyen Hue',
-      province: 'Ho Chi Minh',
+      province: 'TP. Hồ Chí Minh',
       district: 'District 1',
-      ward: 'Ben Nghe',
+      ward: 'Sài Gòn',
     },
     ...overrides,
   });
@@ -176,8 +176,8 @@ describe('Orders and dashboard APIs', () => {
           email: 'customer@test.com',
           phone: '0911 111 111',
           address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
         },
       });
 
@@ -343,8 +343,8 @@ describe('Orders and dashboard APIs', () => {
           email: 'stock@test.com',
           phone: '0922222222',
           address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
         },
       });
 
@@ -371,8 +371,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'idempotent@test.com',
         phone: '0944444444',
         address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
       },
     };
 
@@ -418,8 +418,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'race@test.com',
         phone: '0955555555',
         address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
       },
     };
     const post = () => request(app)
@@ -468,8 +468,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'durable@test.com',
         phone: '0901010101',
         address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
       },
     };
     const secondaryWrite = jest
@@ -516,7 +516,7 @@ describe('Orders and dashboard APIs', () => {
     const payloadFor = (email, phone) => ({
       items: [{ productId: product.id, quantity: 1 }],
       customer: {
-        fullName: 'Customer', email, phone, address: 'Test address', province: 'Ho Chi Minh', ward: 'Ben Nghe',
+        fullName: 'Customer', email, phone, address: 'Test address', province: 'TP. Hồ Chí Minh', ward: 'Sài Gòn',
       },
     });
 
@@ -556,8 +556,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'owned-order@test.com',
         phone: '0988888888',
         address: 'Test address',
-        province: 'Ho Chi Minh',
-        ward: 'Ben Nghe',
+        province: 'TP. Hồ Chí Minh',
+        ward: 'Sài Gòn',
       },
     };
     const created = await request(app)
@@ -599,8 +599,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'refresh-order@test.com',
         phone: '0902020202',
         address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
       },
     };
 
@@ -644,7 +644,7 @@ describe('Orders and dashboard APIs', () => {
     const payloadFor = (email, phone) => ({
       items: [{ productId: product.id, quantity: 1 }],
       customer: {
-        fullName: 'Voucher Customer', email, phone, address: 'Test address', province: 'Ho Chi Minh', ward: 'Ben Nghe',
+        fullName: 'Voucher Customer', email, phone, address: 'Test address', province: 'TP. Hồ Chí Minh', ward: 'Sài Gòn',
       },
       voucherCode: 'SEQUENTIAL',
     });
@@ -688,7 +688,7 @@ describe('Orders and dashboard APIs', () => {
       .send({
         items: [{ productId: product.id, quantity: 1 }],
         customer: {
-          fullName: 'Voucher Customer', email, phone, address: 'Test address', province: 'Ho Chi Minh', ward: 'Ben Nghe',
+          fullName: 'Voucher Customer', email, phone, address: 'Test address', province: 'TP. Hồ Chí Minh', ward: 'Sài Gòn',
         },
         voucherCode: 'CONCURRENT',
       });
@@ -724,8 +724,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'same-voucher@test.com',
         phone: '0906161616',
         address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
       },
       voucherCode: 'SAMEKEYLAST',
     };
@@ -765,8 +765,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'voucher-cancel@test.com',
         phone: '0907070707',
         address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
       },
       voucherCode: 'CANCELONCE',
     };
@@ -818,8 +818,8 @@ describe('Orders and dashboard APIs', () => {
           email: 'restore-retry@test.com',
           phone: '0907171717',
           address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
         },
       })
       .expect(201);
@@ -878,8 +878,8 @@ describe('Orders and dashboard APIs', () => {
           email: 'voucher-retry@test.com',
           phone: '0907272727',
           address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
         },
         voucherCode: 'RELEASEFAIL',
       })
@@ -973,8 +973,8 @@ describe('Orders and dashboard APIs', () => {
             email: 'mixed@test.com',
             phone: '0904141414',
             address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
           },
         });
     } finally {
@@ -1040,8 +1040,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'safe-update@test.com',
         phone: '0904343434',
         address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
       },
     });
 
@@ -1077,8 +1077,8 @@ describe('Orders and dashboard APIs', () => {
           email: 'safe-update@test.com',
           phone: '+84 904 343 434',
           address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
         },
       })
       .expect(200);
@@ -1105,8 +1105,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'sequence@test.com',
         phone: '0904444444',
         address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
       },
     };
     const post = (key) => request(app)
@@ -1143,8 +1143,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'transition@test.com',
         phone: '0933333333',
         address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
       },
     });
 
@@ -1188,8 +1188,8 @@ describe('Orders and dashboard APIs', () => {
           email: 'archive-customer@test.com',
           phone: '0904646464',
           address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
         },
         voucherCode: voucher.code,
       })
@@ -1229,8 +1229,8 @@ describe('Orders and dashboard APIs', () => {
         email: 'paid-archive@test.com',
         phone: '0904747474',
         address: 'Test address',
-          province: 'Ho Chi Minh',
-          ward: 'Ben Nghe',
+          province: 'TP. Hồ Chí Minh',
+          ward: 'Sài Gòn',
       },
     });
 

@@ -27,7 +27,7 @@ export const STORAGE_KEYS = {
 
 export const PAYMENT_METHODS = [
   { value: 'cod', label: 'Thanh toán khi nhận hàng (COD)' },
-  { value: 'bank', label: 'Chuyển khoản ngân hàng' },
+  { value: 'bank', label: 'Chuyển khoản ngân hàng (VietQR)' },
   { value: 'momo', label: 'Ví điện tử MoMo' },
   { value: 'card', label: 'Thẻ/QR qua VNPay' },
 ];

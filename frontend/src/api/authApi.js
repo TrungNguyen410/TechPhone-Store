@@ -9,6 +9,11 @@ export const authApi = {
     USE_MOCK
       ? mockDb.login(payload.identifier, payload.password)
       : axiosClient.post('/auth/login', payload, skipAuthRefresh),
+  // idToken: Firebase ID token lấy từ firebaseAuthApi; backend xác minh rồi cấp JWT của TechPhone.
+  socialLogin: (provider, idToken) =>
+    USE_MOCK
+      ? mockDb.socialLogin(provider)
+      : axiosClient.post('/auth/social', { idToken }, skipAuthRefresh),
   refresh: (refreshToken) =>
     axiosClient.post('/auth/refresh', { refreshToken }, skipAuthRefresh),
   logout: (refreshToken) =>

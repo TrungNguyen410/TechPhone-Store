@@ -23,6 +23,7 @@ const NotFound = lazy(() => import('../pages/NotFound'));
 const OrderSuccess = lazy(() => import('../pages/OrderSuccess'));
 const OrderLookup = lazy(() => import('../pages/OrderLookup'));
 const PaymentResult = lazy(() => import('../pages/PaymentResult'));
+const BankTransferPayment = lazy(() => import('../pages/BankTransferPayment'));
 const PolicyPage = lazy(() => import('../pages/PolicyPage'));
 const ProductDetail = lazy(() => import('../pages/ProductDetail'));
 const ProductCompare = lazy(() => import('../pages/ProductCompare'));
@@ -73,6 +74,7 @@ export default function AppRoutes() {
           <Route path="/favorites" element={<Favorites />} />
           <Route path="/order-lookup" element={<OrderLookup />} />
           <Route path="/payment-result" element={<PaymentResult />} />
+          <Route path="/payment/bank/:orderId" element={<ProtectedRoute><BankTransferPayment /></ProtectedRoute>} />
           <Route path="/policies/:type" element={<PolicyPage />} />
           <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />

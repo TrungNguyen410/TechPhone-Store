@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addressApi } from '../api/addressApi';
 import { orderApi } from '../api/orderApi';
 import { paymentApi } from '../api/paymentApi';
 import { useAuth } from '../hooks/useAuth';
@@ -8,6 +9,7 @@ import { useCart } from '../hooks/useCart';
 import Checkout from './Checkout';
 
 vi.mock('../api/orderApi', () => ({ orderApi: { create: vi.fn() } }));
+vi.mock('../api/addressApi', () => ({ addressApi: { list: vi.fn() } }));
 vi.mock('../api/paymentApi', () => ({
   paymentApi: {
     createVnpayCheckout: vi.fn(),
@@ -21,12 +23,16 @@ vi.mock('react-toastify', () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
 describe('Checkout payment confirmations', () => {
   let cart;
 
-  const completeCurrentAddress = () => {
-    fireEvent.change(screen.getByRole('combobox', { name: /Tỉnh\/thành phố/i }), {
+  const completeCurrentAddress = async () => {
+    fireEvent.change(await screen.findByRole('combobox', { name: /Tỉnh\/thành phố/i }), {
       target: { value: 'TP. Hồ Chí Minh' },
     });
-    fireEvent.change(screen.getByRole('textbox', { name: /Phường\/xã\/đặc khu/i }), {
-      target: { value: 'Bến Nghé' },
+    await screen.findByRole('option', { name: 'Phường Sài Gòn' });
+    fireEvent.change(screen.getByRole('combobox', { name: /Phường\/xã\/đặc khu/i }), {
+      target: { value: 'Phường Sài Gòn' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /Số nhà, tên đường/i }), {
+      target: { value: '12 Lê Lợi' },
     });
   };
 
@@ -56,6 +62,7 @@ describe('Checkout payment confirmations', () => {
     };
     useCart.mockReturnValue(cart);
     orderApi.create.mockResolvedValue({ id: 'order-1' });
+    addressApi.list.mockResolvedValue([]);
     paymentApi.getConfig.mockResolvedValue({
       providers: {
         cod: { enabled: true },
@@ -90,7 +97,7 @@ describe('Checkout payment confirmations', () => {
 
   it('confirms MoMo before creating the order', async () => {
     render(<MemoryRouter><Checkout /></MemoryRouter>);
-    completeCurrentAddress();
+    await completeCurrentAddress();
     fireEvent.click(await screen.findByRole('radio', { name: /Ví điện tử MoMo/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
     expect(await screen.findByRole('heading', { name: 'Thanh toán qua MoMo' })).toBeInTheDocument();
@@ -117,7 +124,7 @@ describe('Checkout payment confirmations', () => {
       quantity: 2,
     }];
     render(<MemoryRouter><Checkout /></MemoryRouter>);
-    completeCurrentAddress();
+    await completeCurrentAddress();
     fireEvent.click(await screen.findByRole('radio', { name: /VNPay/i }));
     expect(screen.queryByLabelText(/Số thẻ/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Thanh toán qua VNPay' }));
@@ -151,7 +158,7 @@ describe('Checkout payment confirmations', () => {
       createdAt: Date.now(),
     }));
     render(<MemoryRouter initialEntries={['/checkout']}><Checkout /></MemoryRouter>);
-    completeCurrentAddress();
+    await completeCurrentAddress();
     const vnpay = await screen.findByRole('radio', { name: /VNPay/i });
     expect(vnpay).toBeChecked();
     expect(screen.getByRole('radio', { name: /COD/i })).toBeDisabled();
@@ -168,7 +175,7 @@ describe('Checkout payment confirmations', () => {
     cart.discount = 30000;
     cart.voucher = { code: 'SHIP', type: 'shipping', value: 30000 };
     render(<MemoryRouter><Checkout /></MemoryRouter>);
-    completeCurrentAddress();
+    await completeCurrentAddress();
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }));
 
@@ -187,7 +194,7 @@ describe('Checkout payment confirmations', () => {
     let resolveOrder;
     orderApi.create.mockReturnValue(new Promise((resolve) => { resolveOrder = resolve; }));
     const { container } = render(<MemoryRouter><Checkout /></MemoryRouter>);
-    completeCurrentAddress();
+    await completeCurrentAddress();
     const form = container.querySelector('form');
 
     fireEvent.submit(form);
@@ -217,15 +224,17 @@ describe('Checkout payment confirmations', () => {
     expect(screen.getByRole('radio', { name: /COD/i })).toBeInTheDocument();
   });
 
-  it('renders configured public bank display data', async () => {
+  it('creates bank-transfer orders first so the QR uses the order number', async () => {
+    orderApi.create.mockResolvedValue({ id: 'order-bank', orderNumber: 'TP2612070001' });
     render(<MemoryRouter><Checkout /></MemoryRouter>);
-    completeCurrentAddress();
+    await completeCurrentAddress();
     fireEvent.click(await screen.findByRole('radio', { name: /Chuyển khoản ngân hàng/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt hàng và lấy mã QR' }));
 
-    expect(await screen.findByText('Test Bank')).toBeInTheDocument();
-    expect(screen.getByText('123456789')).toBeInTheDocument();
-    expect(screen.getByText('TECHPHONE TEST')).toBeInTheDocument();
+    await waitFor(() => expect(orderApi.create).toHaveBeenCalledTimes(1));
+    expect(orderApi.create.mock.calls[0][0].paymentMethod).toBe('bank');
+    expect(orderApi.create.mock.calls[0][0].note).not.toMatch(/Ma chuyen khoan/);
+    expect(cart.clearCart).toHaveBeenCalled();
   });
 
   it('connects inline validation errors to invalid fields', async () => {
@@ -233,10 +242,50 @@ describe('Checkout payment confirmations', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận đặt hàng' }));
 
     const province = screen.getByRole('combobox', { name: /Tỉnh\/thành phố/i });
-    const ward = screen.getByRole('textbox', { name: /Phường\/xã\/đặc khu/i });
+    const ward = screen.getByRole('combobox', { name: /Phường\/xã\/đặc khu/i });
     expect(province).toHaveAttribute('aria-invalid', 'true');
     expect(province).toHaveAttribute('aria-describedby');
     expect(ward).toHaveAttribute('aria-invalid', 'true');
     expect(ward).toHaveAttribute('aria-describedby');
+  });
+
+  it('preselects the default saved address and only saves a new one when asked', async () => {
+    addressApi.list.mockResolvedValue([
+      {
+        id: 'addr-1', fullName: 'Nhà riêng', phone: '0911111111', address: '1 Lê Lợi',
+        province: 'TP. Hồ Chí Minh', ward: 'Phường Sài Gòn', isDefault: false,
+      },
+      {
+        id: 'addr-2', label: 'Công ty', fullName: 'Văn phòng', phone: '0922222222', address: '2 Tràng Tiền',
+        province: 'Hà Nội', ward: 'Phường Hoàn Kiếm', isDefault: true,
+      },
+    ]);
+    render(<MemoryRouter><Checkout /></MemoryRouter>);
+
+    const defaultAddress = await screen.findByRole('radio', { name: /Địa chỉ 2 · Công ty/i });
+    expect(defaultAddress).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }));
+    await waitFor(() => expect(orderApi.create).toHaveBeenCalledTimes(1));
+    expect(orderApi.create.mock.calls[0][0].customer).toMatchObject({
+      fullName: 'Văn phòng',
+      phone: '0922222222',
+      province: 'Hà Nội',
+      ward: 'Phường Hoàn Kiếm',
+    });
+    expect(orderApi.create.mock.calls[0][0]).not.toHaveProperty('saveAddress');
+  });
+
+  it('marks a newly typed address to be saved when the customer already has an address book', async () => {
+    addressApi.list.mockResolvedValue([{
+      id: 'addr-1', fullName: 'A', phone: '0911111111', address: '1 Lê Lợi',
+      province: 'TP. Hồ Chí Minh', ward: 'Phường Sài Gòn', isDefault: true,
+    }]);
+    render(<MemoryRouter><Checkout /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Giao đến địa chỉ khác/i }));
+    await completeCurrentAddress();
+    expect(screen.getByRole('checkbox', { name: /Lưu địa chỉ này/i })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }));
+    await waitFor(() => expect(orderApi.create).toHaveBeenCalledTimes(1));
+    expect(orderApi.create.mock.calls[0][0].saveAddress).toBe(true);
   });
 });

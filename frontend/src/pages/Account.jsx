@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FiEye, FiLock, FiLogOut, FiPackage, FiRefreshCcw, FiUser, FiXCircle } from 'react-icons/fi';
+import { FiCamera, FiEye, FiLock, FiLogOut, FiMapPin, FiPackage, FiRefreshCcw, FiUser, FiXCircle } from 'react-icons/fi';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { accessoryApi } from '../api/accessoryApi';
 import { orderApi } from '../api/orderApi';
 import { productApi } from '../api/productApi';
+import { uploadApi } from '../api/uploadApi';
+import AddressBook from '../components/address/AddressBook';
 import ConfirmModal from '../components/common/ConfirmModal';
 import EmptyState from '../components/common/EmptyState';
 import Loading from '../components/common/Loading';
@@ -26,7 +28,10 @@ export default function Account() {
   const { user, updateProfile, changePassword, logout } = useAuth();
   const { addToCart } = useCart();
   const [tab, setTab] = useState(searchParams.get('tab') || 'profile');
-  const [profile, setProfile] = useState({ fullName: user.fullName, phone: user.phone, address: user.address || '' });
+  const [profile, setProfile] = useState({ fullName: user.fullName, phone: user.phone || '' });
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const hasPassword = user.hasPassword !== false;
+  const linkedProviders = (user.socialAccounts || []).map((account) => account.provider);
   const [profileErrors, setProfileErrors] = useState({});
   const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [orders, setOrders] = useState([]);
@@ -38,7 +43,7 @@ export default function Account() {
 
   useEffect(() => {
     const requestedTab = searchParams.get('tab');
-    if (['profile', 'orders', 'password'].includes(requestedTab)) setTab(requestedTab);
+    if (['profile', 'addresses', 'orders', 'password'].includes(requestedTab)) setTab(requestedTab);
   }, [searchParams]);
 
   const loadOrders = useCallback(
@@ -64,7 +69,6 @@ export default function Account() {
     try {
       await updateProfile({
         fullName: profile.fullName.trim(),
-        address: profile.address.trim(),
       });
       toast.success('Đã cập nhật thông tin cá nhân');
     } catch (error) {
@@ -75,12 +79,35 @@ export default function Account() {
     setProfile((current) => ({ ...current, [key]: value }));
     setProfileErrors((current) => ({ ...current, [key]: '' }));
   };
+  const changeAvatar = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      toast.error('Chỉ hỗ trợ ảnh JPG, PNG, WEBP hoặc GIF');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Ảnh không được vượt quá 5MB');
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const uploaded = await uploadApi.avatar(file);
+      await updateProfile({ avatar: uploaded.url });
+      toast.success('Đã cập nhật ảnh đại diện');
+    } catch (error) {
+      toast.error(error.friendlyMessage || error.message || 'Không thể tải ảnh lên');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
   const savePassword = async (event) => {
     event.preventDefault();
     if (!isStrongEnoughPassword(passwords.newPassword)) return toast.error('Mật khẩu mới cần ít nhất 6 ký tự');
     if (passwords.newPassword !== passwords.confirmPassword) return toast.error('Mật khẩu xác nhận không khớp');
     try {
-      await changePassword(passwords);
+      await changePassword(hasPassword ? passwords : { newPassword: passwords.newPassword });
       setPasswords({ currentPassword: '', newPassword: '', confirmPassword: '' });
       toast.success('Đổi mật khẩu thành công');
     } catch (error) {
@@ -143,28 +170,43 @@ export default function Account() {
         <div className="page-title-row"><div><span className="eyebrow">Khu vực thành viên</span><h1>Tài khoản của tôi</h1></div></div>
         <div className="account-layout">
           <aside className="account-sidebar panel">
-            <div className="account-user"><div>{(user.fullName || user.phone || '?').charAt(0)}</div><span><strong>{user.fullName}</strong><small>{user.phone}</small></span></div>
+            <div className="account-user">{user.avatar ? <img className="account-avatar" src={user.avatar} alt="" /> : <div>{(user.fullName || user.phone || '?').charAt(0)}</div>}<span><strong>{user.fullName}</strong><small>{user.phone || user.email}</small></span></div>
             <button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}><FiUser /> Thông tin cá nhân</button>
+            <button className={tab === 'addresses' ? 'active' : ''} onClick={() => setTab('addresses')}><FiMapPin /> Sổ địa chỉ</button>
             <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}><FiPackage /> Đơn hàng của tôi</button>
-            <button className={tab === 'password' ? 'active' : ''} onClick={() => setTab('password')}><FiLock /> Đổi mật khẩu</button>
+            <button className={tab === 'password' ? 'active' : ''} onClick={() => setTab('password')}><FiLock /> {hasPassword ? 'Đổi mật khẩu' : 'Đặt mật khẩu'}</button>
             <button className="logout" onClick={logout}><FiLogOut /> Đăng xuất</button>
           </aside>
           <section className="account-content panel">
             {tab === 'profile' && (
               <form onSubmit={saveProfile}>
                 <div className="content-heading"><h2>Thông tin cá nhân</h2><p>Cập nhật thông tin dùng cho đơn hàng và liên hệ.</p></div>
+                <div className="account-avatar-row">
+                  {user.avatar ? <img className="account-avatar large" src={user.avatar} alt="Ảnh đại diện" /> : <div className="account-avatar large placeholder">{(user.fullName || '?').charAt(0)}</div>}
+                  <label className="btn btn-light account-avatar-upload">
+                    <FiCamera /> {uploadingAvatar ? 'Đang tải ảnh…' : 'Đổi ảnh đại diện'}
+                    <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Chọn ảnh đại diện từ máy" disabled={uploadingAvatar} onChange={changeAvatar} hidden />
+                  </label>
+                  {linkedProviders.length > 0 && (
+                    <small className="account-linked">Đã liên kết: {linkedProviders.map((provider) => (provider === 'google' ? 'Google' : 'Facebook')).join(', ')}</small>
+                  )}
+                </div>
                 <div className="form-grid">
                   <label className="form-field"><span>Họ và tên *</span><input aria-invalid={Boolean(profileErrors.fullName)} aria-describedby={profileErrors.fullName ? 'profile-fullName-error' : undefined} value={profile.fullName} onChange={(event) => updateProfileField('fullName', event.target.value)} />{profileErrors.fullName && <small id="profile-fullName-error">{profileErrors.fullName}</small>}</label>
-                  <label className="form-field"><span>Số điện thoại đăng nhập</span><input value={profile.phone} readOnly /><small>Đã xác minh qua SMS</small></label>
-                  <label className="form-field full"><span>Địa chỉ</span><textarea rows="3" value={profile.address} onChange={(event) => updateProfileField('address', event.target.value)} /></label>
+                  {profile.phone ? (
+                    <label className="form-field"><span>Số điện thoại đăng nhập</span><input value={profile.phone} readOnly /><small>Đã xác minh qua SMS</small></label>
+                  ) : (
+                    <label className="form-field"><span>Email đăng nhập</span><input value={user.email || ''} readOnly /><small>Số điện thoại nhận hàng nhập ở sổ địa chỉ</small></label>
+                  )}
                 </div>
                 <button className="btn btn-primary">Lưu thay đổi</button>
               </form>
             )}
+            {tab === 'addresses' && <AddressBook user={user} />}
             {tab === 'orders' && (
               <div>
                 <div className="content-heading"><h2>Đơn hàng của tôi</h2><p>Theo dõi trạng thái và xem lại lịch sử mua sắm.</p></div>
-                <OrderLookupPanel initialPhone={user.phone} />
+                <OrderLookupPanel initialPhone={user.phone || ''} />
                 {loadingOrders ? <Loading /> : ordersError ? (
                   <LoadError message={ordersError} onRetry={loadOrders} />
                 ) : orders.length === 0 ? <EmptyState title="Bạn chưa có đơn hàng" actionLabel="Mua sắm ngay" actionTo="/products" /> : (
@@ -186,13 +228,13 @@ export default function Account() {
             )}
             {tab === 'password' && (
               <form onSubmit={savePassword}>
-                <div className="content-heading"><h2>Đổi mật khẩu</h2><p>Sử dụng mật khẩu có ít nhất 6 ký tự để bảo vệ tài khoản.</p></div>
+                <div className="content-heading"><h2>{hasPassword ? 'Đổi mật khẩu' : 'Đặt mật khẩu'}</h2><p>{hasPassword ? 'Sử dụng mật khẩu có ít nhất 6 ký tự để bảo vệ tài khoản.' : 'Tài khoản đăng nhập bằng Google/Facebook có thể đặt mật khẩu để đăng nhập bằng email.'}</p></div>
                 <div className="password-form">
-                  <label className="form-field"><span>Mật khẩu hiện tại</span><input type="password" value={passwords.currentPassword} onChange={(event) => setPasswords({ ...passwords, currentPassword: event.target.value })} required /></label>
+                  {hasPassword && <label className="form-field"><span>Mật khẩu hiện tại</span><input type="password" value={passwords.currentPassword} onChange={(event) => setPasswords({ ...passwords, currentPassword: event.target.value })} required /></label>}
                   <label className="form-field"><span>Mật khẩu mới</span><input type="password" value={passwords.newPassword} onChange={(event) => setPasswords({ ...passwords, newPassword: event.target.value })} required /></label>
                   <label className="form-field"><span>Xác nhận mật khẩu mới</span><input type="password" value={passwords.confirmPassword} onChange={(event) => setPasswords({ ...passwords, confirmPassword: event.target.value })} required /></label>
                 </div>
-                <button className="btn btn-primary">Cập nhật mật khẩu</button>
+                <button className="btn btn-primary">{hasPassword ? 'Cập nhật mật khẩu' : 'Đặt mật khẩu'}</button>
               </form>
             )}
           </section>

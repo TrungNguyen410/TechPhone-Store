@@ -2,25 +2,32 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiCheckCircle, FiCreditCard, FiMapPin, FiPackage, FiUser } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { addressApi } from '../api/addressApi';
 import { orderApi } from '../api/orderApi';
 import { paymentApi } from '../api/paymentApi';
+import AddressForm from '../components/address/AddressForm';
+import SavedAddressList from '../components/address/SavedAddressList';
 import EmptyState from '../components/common/EmptyState';
 import { useAuth } from '../hooks/useAuth';
 import { useCart } from '../hooks/useCart';
 import { PAYMENT_METHODS } from '../utils/constants';
 import { calculateVoucherDiscount } from '../utils/checkoutPricing';
 import { formatCurrency } from '../utils/formatCurrency';
-import { getShippingQuote, SHIPPING_PROVINCES } from '../utils/shipping';
+import { getShippingQuote } from '../utils/shipping';
 import { isValidEmail, isValidVietnamesePhone, validateRequired } from '../utils/validators';
 import { trackEvent } from '../utils/analytics';
 
-const paymentHint = (method) => {
+const paymentHint = (method, providers = {}) => {
   if (method === 'cod') return 'Thanh toán trực tiếp cho nhân viên giao hàng';
-  if (method === 'bank') return 'Quét mã QR và xác nhận đã chuyển khoản trước khi đặt hàng';
+  if (method === 'bank') {
+    return providers.bank?.autoConfirm
+      ? 'Đặt hàng rồi quét mã VietQR, đơn được xác nhận tự động khi nhận được tiền'
+      : 'Đặt hàng rồi quét mã VietQR để chuyển khoản; cửa hàng xác nhận khi nhận được tiền';
+  }
   if (method === 'momo') return 'Quét mã MoMo và xác nhận thanh toán trước khi đặt hàng';
   return 'Thanh toán an toàn trên cổng VNPay; TechPhone không thu thập thông tin thẻ';
 };
-const PAYMENT_CONFIRM_METHODS = ['bank', 'momo'];
+const PAYMENT_CONFIRM_METHODS = ['momo'];
 const providerNameFor = (method) => (method === 'card' ? 'vnpay' : method);
 const createCheckoutKey = () =>
   `checkout-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
@@ -45,13 +52,16 @@ export default function Checkout() {
     fullName: user?.fullName || '',
     email: user?.email || '',
     phone: user?.phone || '',
-    address: user?.address || '',
+    address: '',
     province: '',
-    district: '',
     ward: '',
     note: '',
     paymentMethod: retryingVnpay ? 'card' : 'cod',
   });
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [addressMode, setAddressMode] = useState('loading');
+  const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [saveNewAddress, setSaveNewAddress] = useState(true);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [paymentConfirmStep, setPaymentConfirmStep] = useState(false);
@@ -79,20 +89,42 @@ export default function Checkout() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    addressApi.list()
+      .then((items) => {
+        if (!active) return;
+        const list = Array.isArray(items) ? items : [];
+        setSavedAddresses(list);
+        if (list.length) {
+          setSelectedAddressId((list.find((item) => item.isDefault) || list[0]).id);
+          setAddressMode('saved');
+        } else {
+          setAddressMode('new');
+        }
+      })
+      .catch(() => { if (active) setAddressMode('new'); });
+    return () => { active = false; };
+  }, []);
+
+  const selectedAddress = addressMode === 'saved'
+    ? savedAddresses.find((item) => item.id === selectedAddressId) || null
+    : null;
+  const activeAddress = selectedAddress || form;
+
   const transferContent = useMemo(
     () => `${paymentReference} ${form.phone || 'TECHPHONE'}`.trim().toUpperCase(),
     [form.phone, paymentReference],
   );
   const shipping = useMemo(
-    () => getShippingQuote({ province: form.province, subtotal: cart.subtotal }),
-    [cart.subtotal, form.province],
+    () => getShippingQuote({ province: activeAddress.province, subtotal: cart.subtotal }),
+    [activeAddress.province, cart.subtotal],
   );
   const checkoutDiscount = useMemo(
     () => calculateVoucherDiscount(cart.voucher, cart.subtotal, shipping.fee),
     [cart.subtotal, cart.voucher, shipping.fee],
   );
   const orderTotal = Math.max(0, cart.subtotal + shipping.fee - checkoutDiscount);
-  const bankDisplay = paymentConfig.providers?.bank?.display || {};
   const momoDisplay = paymentConfig.providers?.momo?.display || {};
 
   useEffect(() => {
@@ -105,14 +137,6 @@ export default function Checkout() {
     });
   }, [cart.cartCount, cart.cartItems.length, orderTotal]);
 
-  const bankQrUrl = useMemo(() => {
-    const params = new URLSearchParams({
-      amount: String(orderTotal),
-      addInfo: transferContent,
-      accountName: bankDisplay.accountName || '',
-    });
-    return `https://img.vietqr.io/image/${bankDisplay.bankBin}-${bankDisplay.accountNumber}-compact2.png?${params.toString()}`;
-  }, [bankDisplay.accountName, bankDisplay.accountNumber, bankDisplay.bankBin, orderTotal, transferContent]);
   const momoQrUrl = useMemo(
     () => `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(`MOMO|${momoDisplay.phone || ''}|${orderTotal}|${transferContent}`)}`,
     [momoDisplay.phone, orderTotal, transferContent],
@@ -139,16 +163,21 @@ export default function Checkout() {
   });
 
   const validateCheckout = () => {
-    const nextErrors = validateRequired({
-      fullName: form.fullName,
-      email: form.email,
-      phone: form.phone,
-      address: form.address,
-      province: form.province,
-      ward: form.ward,
-    });
+    const nextErrors = addressMode === 'saved'
+      ? validateRequired({ email: form.email })
+      : validateRequired({
+          fullName: form.fullName,
+          email: form.email,
+          phone: form.phone,
+          address: form.address,
+          province: form.province,
+          ward: form.ward,
+        });
+    if (addressMode === 'saved' && !selectedAddress) nextErrors.savedAddress = 'Vui lòng chọn địa chỉ nhận hàng';
     if (form.email && !isValidEmail(form.email)) nextErrors.email = 'Email không đúng định dạng';
-    if (form.phone && !isValidVietnamesePhone(form.phone)) nextErrors.phone = 'Số điện thoại Việt Nam phải có 10 số';
+    if (addressMode !== 'saved' && form.phone && !isValidVietnamesePhone(form.phone)) {
+      nextErrors.phone = 'Số điện thoại Việt Nam phải có 10 số';
+    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       toast.error('Vui lòng kiểm tra lại thông tin nhận hàng');
@@ -173,17 +202,16 @@ export default function Checkout() {
   const orderPayload = () => ({
     items: checkoutItems,
     customer: {
-      fullName: form.fullName.trim(),
+      fullName: activeAddress.fullName.trim(),
       email: form.email.trim(),
-      phone: form.phone.trim(),
-      address: form.address.trim(),
-      province: form.province,
-      district: form.district.trim(),
-      ward: form.ward.trim(),
+      phone: activeAddress.phone.trim(),
+      address: activeAddress.address.trim(),
+      province: activeAddress.province,
+      ward: activeAddress.ward,
     },
+    ...(addressMode === 'new' && savedAddresses.length && saveNewAddress ? { saveAddress: true } : {}),
     note: [
       form.note.trim(),
-      form.paymentMethod === 'bank' ? `Ma chuyen khoan: ${transferContent}` : '',
       form.paymentMethod === 'momo' ? `Ma giao dich MoMo: ${transferContent}` : '',
     ]
       .filter(Boolean)
@@ -200,6 +228,26 @@ export default function Checkout() {
       const order = await orderApi.create(orderPayload(), idempotencyKeyRef.current);
       cart.clearCart();
       navigate(`/order-success/${order.id}`, { state: { order }, replace: true });
+    } catch (error) {
+      toast.error(error.friendlyMessage || error.message);
+    } finally {
+      submissionInFlightRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  // Chuyển khoản: tạo đơn trước để nội dung chuyển khoản là mã đơn (SePay dùng mã này để tự xác nhận).
+  const startBankCheckout = async () => {
+    if (submissionInFlightRef.current) return;
+    submissionInFlightRef.current = true;
+    setSubmitting(true);
+    try {
+      const order = await orderApi.create(
+        { ...orderPayload(), paymentMethod: 'bank' },
+        idempotencyKeyRef.current,
+      );
+      cart.clearCart();
+      navigate(`/payment/bank/${order.id}`, { replace: true });
     } catch (error) {
       toast.error(error.friendlyMessage || error.message);
     } finally {
@@ -248,6 +296,10 @@ export default function Checkout() {
       await startVnpayCheckout();
       return;
     }
+    if (form.paymentMethod === 'bank') {
+      await startBankCheckout();
+      return;
+    }
 
     if (PAYMENT_CONFIRM_METHODS.includes(form.paymentMethod) && !paymentConfirmStep) {
       setPaymentConfirmStep(true);
@@ -270,43 +322,54 @@ export default function Checkout() {
           <div className="checkout-main">
             <section className="panel checkout-section">
               <h2><FiUser /> Thông tin người nhận</h2>
+              {addressMode === 'loading' && <p className="checkout-address-loading">Đang tải sổ địa chỉ…</p>}
+              {addressMode === 'saved' && (
+                <div className="checkout-saved-addresses">
+                  <SavedAddressList
+                    addresses={savedAddresses}
+                    selectedId={selectedAddressId}
+                    onSelect={(id) => {
+                      setSelectedAddressId(id);
+                      setErrors((current) => ({ ...current, savedAddress: '' }));
+                    }}
+                  />
+                  {errors.savedAddress && <small className="form-error">{errors.savedAddress}</small>}
+                  <button type="button" className="btn btn-light checkout-address-toggle" onClick={() => setAddressMode('new')}>
+                    + Giao đến địa chỉ khác
+                  </button>
+                </div>
+              )}
+              {addressMode === 'new' && (
+                <>
+                  {savedAddresses.length > 0 && (
+                    <button type="button" className="auth-text-button checkout-address-toggle" onClick={() => setAddressMode('saved')}>
+                      ← Chọn địa chỉ đã lưu ({savedAddresses.length})
+                    </button>
+                  )}
+                  {savedAddresses.length === 0 && (
+                    <p className="checkout-address-note-inline">
+                      Lần đầu mua hàng: địa chỉ này sẽ được lưu làm mặc định, lần sau bạn không cần nhập lại.
+                    </p>
+                  )}
+                  <AddressForm
+                    idPrefix="checkout"
+                    value={form}
+                    errors={errors}
+                    onChange={update}
+                  />
+                  {savedAddresses.length > 0 && (
+                    <label className="checkbox-field">
+                      <input type="checkbox" checked={saveNewAddress} onChange={(event) => setSaveNewAddress(event.target.checked)} />
+                      <span>Lưu địa chỉ này vào sổ địa chỉ</span>
+                    </label>
+                  )}
+                </>
+              )}
               <div className="form-grid">
-                <label className="form-field">
-                  <span>Họ và tên *</span>
-                  <input {...errorProps('fullName')} value={form.fullName} onChange={(event) => update('fullName', event.target.value)} />
-                  {errors.fullName && <small id="checkout-fullName-error">{errors.fullName}</small>}
-                </label>
-                <label className="form-field">
-                  <span>Số điện thoại *</span>
-                  <input {...errorProps('phone')} value={form.phone} onChange={(event) => update('phone', event.target.value)} />
-                  {errors.phone && <small id="checkout-phone-error">{errors.phone}</small>}
-                </label>
                 <label className="form-field full">
-                  <span>Email *</span>
-                  <input {...errorProps('email')} type="email" value={form.email} onChange={(event) => update('email', event.target.value)} />
+                  <span>Email nhận thông báo đơn hàng *</span>
+                  <input {...errorProps('email')} type="email" autoComplete="email" value={form.email} onChange={(event) => update('email', event.target.value)} />
                   {errors.email && <small id="checkout-email-error">{errors.email}</small>}
-                </label>
-                <label className="form-field full">
-                  <span>Địa chỉ nhận hàng *</span>
-                  <textarea {...errorProps('address')} rows="3" value={form.address} onChange={(event) => update('address', event.target.value)} />
-                  {errors.address && <small id="checkout-address-error">{errors.address}</small>}
-                </label>
-                <label className="form-field full">
-                  <span>Tỉnh/thành phố *</span>
-                  <select {...errorProps('province')} value={form.province} onChange={(event) => update('province', event.target.value)}>
-                    <option value="">Chọn tỉnh/thành phố</option>
-                    {SHIPPING_PROVINCES.map((province) => <option key={province} value={province}>{province}</option>)}
-                  </select>
-                  {errors.province && <small id="checkout-province-error">{errors.province}</small>}
-                </label>
-                <label className="form-field">
-                  <span>Quận/huyện cũ (nếu có)</span>
-                  <input value={form.district} onChange={(event) => update('district', event.target.value)} placeholder="Ví dụ: Quận 1 (địa chỉ cũ)" />
-                </label>
-                <label className="form-field">
-                  <span>Phường/xã/đặc khu *</span>
-                  <input {...errorProps('ward')} value={form.ward} onChange={(event) => update('ward', event.target.value)} placeholder="Ví dụ: Bến Nghé" />
-                  {errors.ward && <small id="checkout-ward-error">{errors.ward}</small>}
                 </label>
                 <label className="form-field full">
                   <span>Ghi chú đơn hàng</span>
@@ -335,34 +398,12 @@ export default function Checkout() {
                       disabled={retryingVnpay && method.value !== 'card'}
                       onChange={(event) => update('paymentMethod', event.target.value)}
                     />
-                    <span><strong>{method.label}</strong><small>{paymentHint(method.value)}</small></span>
+                    <span><strong>{method.label}</strong><small>{paymentHint(method.value, paymentConfig.providers)}</small></span>
                   </label>
                 ))}
               </div>
             </section>
 
-            {paymentConfirmStep && form.paymentMethod === 'bank' && (
-              <section className="panel checkout-section bank-transfer-section" ref={paymentConfirmRef}>
-                <h2><FiCreditCard /> Thanh toán chuyển khoản</h2>
-                <div className="bank-transfer-grid">
-                  <div className="bank-qr-card">
-                    <img src={bankQrUrl} alt="Mã QR chuyển khoản TechPhone" />
-                  </div>
-                  <div className="bank-transfer-info">
-                    <span>Quét QR hoặc chuyển khoản thủ công</span>
-                    <h3>{bankDisplay.bankName}</h3>
-                    <div><small>Số tài khoản</small><strong>{bankDisplay.accountNumber}</strong></div>
-                    <div><small>Chủ tài khoản</small><strong>{bankDisplay.accountName}</strong></div>
-                    <div><small>Số tiền</small><strong>{formatCurrency(orderTotal)}</strong></div>
-                    <div><small>Nội dung chuyển khoản</small><strong>{transferContent}</strong></div>
-                  </div>
-                </div>
-                <p className="bank-transfer-note">
-                  Sau khi chuyển khoản, bấm <strong>Tôi đã chuyển khoản</strong> để hoàn tất đơn hàng.
-                  Nhân viên TechPhone sẽ đối soát và xác nhận thanh toán.
-                </p>
-              </section>
-            )}
             {paymentConfirmStep && form.paymentMethod === 'momo' && <section className="panel checkout-section bank-transfer-section" ref={paymentConfirmRef}><h2><FiCreditCard /> Thanh toán qua MoMo</h2><div className="bank-transfer-grid"><div className="bank-qr-card"><img src={momoQrUrl} alt="Mã QR thanh toán MoMo" /></div><div className="bank-transfer-info"><span>Quét mã trong ứng dụng MoMo</span><div><small>Số điện thoại nhận</small><strong>{momoDisplay.phone}</strong></div><div><small>Chủ tài khoản</small><strong>{momoDisplay.accountName}</strong></div><div><small>Số tiền</small><strong>{formatCurrency(orderTotal)}</strong></div><div><small>Nội dung</small><strong>{transferContent}</strong></div></div></div><p className="bank-transfer-note">Sau khi thanh toán qua MoMo, bấm <strong>Tôi đã thanh toán</strong> để hoàn tất đơn hàng.</p></section>}
           </div>
 
@@ -391,6 +432,8 @@ export default function Checkout() {
                   ? 'Tôi đã thanh toán'
                   : form.paymentMethod === 'card'
                     ? 'Thanh toán qua VNPay'
+                  : form.paymentMethod === 'bank'
+                    ? 'Đặt hàng và lấy mã QR'
                   : PAYMENT_CONFIRM_METHODS.includes(form.paymentMethod)
                     ? 'Tiếp tục thanh toán'
                     : 'Xác nhận đặt hàng'}
@@ -405,7 +448,7 @@ export default function Checkout() {
                 </p>
               </>
             )}
-            <p className="checkout-address-note"><FiMapPin /> Giao đến địa chỉ bạn đã cung cấp</p>
+            <p className="checkout-address-note"><FiMapPin /> {activeAddress.ward && activeAddress.province ? `Giao đến ${activeAddress.ward}, ${activeAddress.province}` : 'Giao đến địa chỉ bạn đã cung cấp'}</p>
           </aside>
         </form>
       </div>

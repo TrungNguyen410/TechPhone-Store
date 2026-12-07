@@ -1,5 +1,5 @@
 import { USE_MOCK } from '../utils/constants';
-import { mockDb } from '../mock/mockDb';
+import { mockBankDisplay, mockDb } from '../mock/mockDb';
 import axiosClient from './axiosClient';
 
 export const paymentApi = {
@@ -8,15 +8,7 @@ export const paymentApi = {
       ? Promise.resolve({
           providers: {
             cod: { enabled: true },
-            bank: {
-              enabled: true,
-              display: {
-                bankName: 'TechPhone Demo Bank',
-                bankBin: '970436',
-                accountNumber: '0000000000',
-                accountName: 'TECHPHONE STORE DEMO',
-              },
-            },
+            bank: { enabled: true, autoConfirm: true, display: mockBankDisplay },
             momo: {
               enabled: true,
               display: { phone: '0900000000', accountName: 'TECHPHONE STORE DEMO' },
@@ -31,6 +23,12 @@ export const paymentApi = {
       : axiosClient.post('/payments/vnpay/checkout', payload, {
           headers: { 'Idempotency-Key': idempotencyKey },
         }),
+  getBankPayment: (orderId) =>
+    USE_MOCK ? mockDb.getBankPayment(orderId) : axiosClient.get(`/payments/bank/orders/${orderId}`),
+  simulateBankTransfer: (orderId) =>
+    USE_MOCK
+      ? mockDb.simulateBankTransfer(orderId)
+      : Promise.reject(new Error('Chỉ hỗ trợ giả lập ở chế độ demo')),
   verifyVnpayResult: (proof) =>
     USE_MOCK
       ? Promise.reject(new Error('Mock payment results are verified locally'))

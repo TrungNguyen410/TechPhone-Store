@@ -12,6 +12,7 @@ const { authState, loginMock } = vi.hoisted(() => ({
   loginMock: vi.fn(),
 }));
 
+vi.mock('../components/auth/SocialLoginButtons', () => ({ default: () => null }));
 vi.mock('../hooks/useAuth', () => ({
   useAuth: () => ({
     login: loginMock,

@@ -27,6 +27,11 @@ const login = asyncHandler(async (req, res) => {
   successResponse(res, session, 'Login successful');
 });
 
+const socialLogin = asyncHandler(async (req, res) => {
+  const session = await authService.socialLogin(req.body.idToken);
+  successResponse(res, session, 'Social login successful');
+});
+
 const me = asyncHandler(async (req, res) => {
   const user = await authService.me(req.user.id);
   successResponse(res, user, 'Current user retrieved');
@@ -68,6 +73,7 @@ module.exports = {
   requestPasswordReset,
   resetPassword,
   login,
+  socialLogin,
   me,
   updateProfile,
   changePassword,

@@ -54,6 +54,8 @@ const orderSchema = new mongoose.Schema(
       default: 'pending',
     },
     paymentReference: { type: String, default: '' },
+    // Số tiền khách chuyển khoản dư (SePay ghi nhận), cửa hàng cần hoàn lại.
+    overpaidAmount: { type: Number, default: 0, min: 0 },
     paymentAudit: {
       confirmedBy: { type: String, ref: 'User', default: null },
       confirmedAt: { type: Date, default: null },

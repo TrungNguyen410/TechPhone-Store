@@ -41,6 +41,8 @@ const replaceUserIndexes = async (indexes) => {
   await User.createCollection().catch((error) => {
     if (error.codeName !== 'NamespaceExists') throw error;
   });
+  // Chờ Mongoose dựng xong chỉ mục tự động để không chạy song song với thao tác chỉ mục thủ công.
+  await User.init();
   await User.collection.dropIndexes();
   for (const { key, options } of indexes) await User.collection.createIndex(key, options);
 };

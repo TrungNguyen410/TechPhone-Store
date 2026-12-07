@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FiEye, FiEyeOff, FiLock, FiLogIn, FiPhone, FiShield } from 'react-icons/fi';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import SocialLoginButtons from '../components/auth/SocialLoginButtons';
 import { useAuth } from '../hooks/useAuth';
 import { safeInternalRedirect } from '../utils/authSession';
 import { USE_MOCK } from '../utils/constants';
@@ -37,6 +38,12 @@ export default function Login() {
     }
   };
 
+  const socialSuccess = (session) => {
+    toast.success(`Chào mừng ${session.user.fullName}`);
+    navigate(session.user.role === 'admin' ? adminDestination : customerDestination, { replace: true });
+  };
+  const socialError = (error) => toast.error(error.friendlyMessage || error.message);
+
   return (
     <main className="auth-page">
       <div className="auth-visual">
@@ -52,6 +59,7 @@ export default function Login() {
           <label className="input-with-icon"><span>Mật khẩu</span><div><FiLock /><input type={showPassword ? 'text' : 'password'} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder="Nhập mật khẩu" /><button type="button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? <FiEyeOff /> : <FiEye />}</button></div></label>
           <div className="auth-forgot-link"><Link to="/forgot-password">Quên mật khẩu?</Link></div>
           <button className="btn btn-primary auth-submit" disabled={loading}><FiLogIn /> {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}</button>
+          <SocialLoginButtons disabled={loading} onSuccess={socialSuccess} onError={socialError} />
           {USE_MOCK && <div className="mock-accounts">
             <strong>Tài khoản dùng thử</strong>
             <button type="button" onClick={() => setForm({ identifier: '0911111111', password: '123456' })}>Khách hàng: 0911111111</button>

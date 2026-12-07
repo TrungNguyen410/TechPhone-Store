@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FiKey, FiLock, FiPhone, FiUserPlus } from 'react-icons/fi';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import SocialLoginButtons from '../components/auth/SocialLoginButtons';
 import { useAuth } from '../hooks/useAuth';
 import { isStrongEnoughPassword, isValidVietnamesePhone, validateRequired } from '../utils/validators';
 
@@ -89,6 +90,16 @@ export default function Register() {
             </>
           )}
           <button className="btn btn-primary auth-submit" disabled={loading}>{loading ? 'Đang xử lý...' : step === 'details' ? 'Gửi mã xác minh' : 'Xác minh và đăng ký'}</button>
+          {step === 'details' && (
+            <SocialLoginButtons
+              disabled={loading}
+              onSuccess={(session) => {
+                toast.success(`Chào mừng ${session.user.fullName}`);
+                navigate('/', { replace: true });
+              }}
+              onError={(error) => toast.error(error.friendlyMessage || error.message)}
+            />
+          )}
           <p className="auth-switch">Đã có tài khoản? <Link to="/login">Đăng nhập</Link></p>
         </form>
       </div>

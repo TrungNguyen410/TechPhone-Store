@@ -14,10 +14,12 @@ const uploadRoutes = require('./uploadRoutes');
 const adminRoutes = require('./adminRoutes');
 const paymentRoutes = require('./paymentRoutes');
 const seoRoutes = require('./seoRoutes');
+const addressRoutes = require('./addressRoutes');
 
 const router = express.Router();
 
 router.use('/auth', authRoutes);
+router.use('/addresses', addressRoutes);
 router.use('/products', productRoutes);
 router.use('/accessories', accessoryRoutes);
 router.use('/categories', categoryRoutes);

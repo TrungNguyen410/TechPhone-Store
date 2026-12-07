@@ -60,7 +60,6 @@ describe('Account profile', () => {
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
     expect(authMock.updateProfile).toHaveBeenCalledWith({
-      address: '1 Main Street',
       fullName: 'Test User',
     });
   });

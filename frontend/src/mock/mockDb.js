@@ -73,6 +73,88 @@ const scopedCheckoutKey = (userId, idempotencyKey) => {
   return `user:${userId}:${key}`;
 };
 
+const MAX_SAVED_ADDRESSES = 10;
+const addressKey = (item) => ['fullName', 'phone', 'address', 'ward', 'province']
+  .map((key) => String(item[key] || '').trim().toLowerCase())
+  .join('|');
+const normalizeAddress = (payload = {}) => {
+  const phone = normalizeVietnamesePhone(payload.phone);
+  if (!phone) fail('Số điện thoại người nhận không hợp lệ', 422);
+  const address = {
+    label: String(payload.label || '').trim().slice(0, 40),
+    fullName: String(payload.fullName || '').trim(),
+    phone,
+    email: String(payload.email || '').trim().toLowerCase(),
+    address: String(payload.address || '').trim(),
+    province: String(payload.province || '').trim(),
+    ward: String(payload.ward || '').trim(),
+  };
+  if (!address.fullName || !address.address || !address.province || !address.ward) {
+    fail('Vui lòng nhập đầy đủ họ tên, địa chỉ, tỉnh/thành và phường/xã', 422);
+  }
+  return address;
+};
+const sortAddresses = (items) =>
+  [...items].sort((left, right) => Number(right.isDefault) - Number(left.isDefault));
+const withSingleDefault = (items, defaultId) => {
+  const targetId = defaultId || items.find((item) => item.isDefault)?.id || items[0]?.id;
+  return items.map((item) => ({ ...item, isDefault: item.id === targetId }));
+};
+const saveUserAddresses = (userId, addresses, defaultId) => {
+  const users = read('users');
+  const user = users.find((item) => item.id === userId);
+  if (!user) fail('Không tìm thấy người dùng', 404);
+  user.addresses = withSingleDefault(addresses, defaultId);
+  write('users', users);
+  return sortAddresses(user.addresses);
+};
+const userAddresses = (userId) => read('users').find((item) => item.id === userId)?.addresses || [];
+const createUserAddress = (userId, payload) => {
+  const address = normalizeAddress(payload);
+  const addresses = userAddresses(userId);
+  const duplicate = addresses.find((item) => addressKey(item) === addressKey(address));
+  if (duplicate) {
+    return payload.isDefault ? saveUserAddresses(userId, addresses, duplicate.id) : sortAddresses(addresses);
+  }
+  if (addresses.length >= MAX_SAVED_ADDRESSES) fail(`Chỉ được lưu tối đa ${MAX_SAVED_ADDRESSES} địa chỉ`, 422);
+  const created = { ...address, id: createId('address'), isDefault: false };
+  return saveUserAddresses(
+    userId,
+    [...addresses, created],
+    payload.isDefault || !addresses.length ? created.id : undefined,
+  );
+};
+const requireSessionUser = () => {
+  const session = currentMockUser();
+  if (!session) fail('Vui lòng đăng nhập', 401);
+  return session;
+};
+export const mockBankDisplay = {
+  bankName: 'TechPhone Demo Bank',
+  bankBin: '970436',
+  accountNumber: '0000000000',
+  accountName: 'TECHPHONE STORE DEMO',
+};
+const bankInstructions = (order) => {
+  const paid = order.paymentStatus === 'paid';
+  return {
+    order: {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      total: order.total,
+      status: order.status,
+      paymentStatus: order.paymentStatus || 'pending',
+      paymentMethod: order.paymentMethod,
+      overpaidAmount: order.overpaidAmount || 0,
+    },
+    paidAmount: paid ? order.total : 0,
+    remainingAmount: paid ? 0 : order.total,
+    transferContent: order.orderNumber,
+    autoConfirm: true,
+    bank: mockBankDisplay,
+  };
+};
+
 const publicLookupOrder = (order) => {
   const phone = String(order.customer?.phone || '');
   return {
@@ -101,9 +183,72 @@ export const mockDb = {
       (item) => (item.email && item.email.toLowerCase() === identifier.toLowerCase())
         || item.phone === normalizedPhone,
     );
-    if (!user || user.password !== password) fail('Số điện thoại hoặc mật khẩu không đúng', 401);
+    if (!user || !user.password || user.password !== password) fail('Số điện thoại hoặc mật khẩu không đúng', 401);
     if (user.status !== 'active') fail('Tài khoản không thể đăng nhập', 403);
     return wait({ token: tokenFor(user), user: publicUser(user) });
+  },
+
+  async socialLogin(provider) {
+    if (!['google', 'facebook'].includes(provider)) fail('Nhà cung cấp đăng nhập không hợp lệ', 422);
+    const users = read('users');
+    const providerId = `mock-${provider}-demo`;
+    let user = users.find((item) => item.socialAccounts?.some(
+      (account) => account.provider === provider && account.providerId === providerId,
+    ));
+    if (!user) {
+      user = {
+        id: createId('user'),
+        fullName: provider === 'google' ? 'Khách Google (demo)' : 'Khách Facebook (demo)',
+        email: `${provider}.demo@techphone.local`,
+        role: 'customer',
+        status: 'active',
+        hasPassword: false,
+        phoneVerified: false,
+        addresses: [],
+        avatar: '',
+        wishlist: [],
+        socialAccounts: [{ provider, providerId, linkedAt: new Date().toISOString() }],
+        createdAt: new Date().toISOString(),
+      };
+      write('users', [...users, user]);
+    }
+    if (user.status !== 'active') fail('Tài khoản không thể đăng nhập', 403);
+    return wait({ token: tokenFor(user), user: publicUser(user) });
+  },
+
+  async listAddresses() {
+    return wait(sortAddresses(userAddresses(requireSessionUser().id)));
+  },
+
+  async createAddress(payload) {
+    return wait(createUserAddress(requireSessionUser().id, payload));
+  },
+
+  async updateAddress(addressId, payload) {
+    const userId = requireSessionUser().id;
+    const addresses = userAddresses(userId);
+    const current = addresses.find((item) => item.id === addressId);
+    if (!current) fail('Không tìm thấy địa chỉ', 404);
+    const next = normalizeAddress({ ...current, ...payload });
+    return wait(saveUserAddresses(
+      userId,
+      addresses.map((item) => (item.id === addressId ? { ...item, ...next } : item)),
+      payload.isDefault ? addressId : undefined,
+    ));
+  },
+
+  async removeAddress(addressId) {
+    const userId = requireSessionUser().id;
+    const addresses = userAddresses(userId);
+    if (!addresses.some((item) => item.id === addressId)) fail('Không tìm thấy địa chỉ', 404);
+    return wait(saveUserAddresses(userId, addresses.filter((item) => item.id !== addressId)));
+  },
+
+  async setDefaultAddress(addressId) {
+    const userId = requireSessionUser().id;
+    const addresses = userAddresses(userId);
+    if (!addresses.some((item) => item.id === addressId)) fail('Không tìm thấy địa chỉ', 404);
+    return wait(saveUserAddresses(userId, addresses, addressId));
   },
 
   async register(payload) {
@@ -231,8 +376,10 @@ export const mockDb = {
   async changePassword(userId, currentPassword, newPassword) {
     const users = read('users');
     const user = users.find((item) => item.id === userId);
-    if (!user || user.password !== currentPassword) fail('Mật khẩu hiện tại không đúng');
+    if (!user) fail('Không tìm thấy người dùng', 404);
+    if (user.password && user.password !== currentPassword) fail('Mật khẩu hiện tại không đúng');
     user.password = newPassword;
+    user.hasPassword = true;
     write('users', users);
     return wait({ message: 'Đổi mật khẩu thành công' });
   },
@@ -281,7 +428,7 @@ export const mockDb = {
     return wait({ success: true });
   },
 
-  async createOrder(payload, idempotencyKey, authorization) {
+  async createOrder({ saveAddress = false, ...payload }, idempotencyKey, authorization) {
     const user = requireActiveCheckoutUser();
     if (payload.paymentMethod === 'card' && authorization !== vnpayCheckoutAuthorization) {
       fail('Thanh toán thẻ chỉ khả dụng qua VNPay', 422);
@@ -369,7 +516,35 @@ export const mockDb = {
       ));
     }
     write('orders', [order, ...orders]);
+    const savedAddresses = userAddresses(user.id);
+    if (!savedAddresses.length || saveAddress) {
+      try {
+        createUserAddress(user.id, { ...order.customer, isDefault: !savedAddresses.length });
+      } catch {
+        // Lưu sổ địa chỉ thất bại không ảnh hưởng đơn hàng.
+      }
+    }
     return wait(clone(order));
+  },
+
+  async getBankPayment(orderId) {
+    const session = requireSessionUser();
+    const order = read('orders').find((item) => item.id === orderId);
+    if (!order || (order.userId !== session.id && session.role !== 'admin')) fail('Không tìm thấy đơn hàng', 404);
+    if (order.paymentMethod !== 'bank') fail('Đơn hàng không dùng thanh toán chuyển khoản', 409);
+    return wait(bankInstructions(order));
+  },
+
+  // Chỉ dùng ở chế độ demo: giả lập SePay gửi webhook báo đã nhận đủ tiền.
+  async simulateBankTransfer(orderId) {
+    const orders = read('orders');
+    const order = orders.find((item) => item.id === orderId);
+    if (!order) fail('Không tìm thấy đơn hàng', 404);
+    order.paymentStatus = 'paid';
+    if (order.status === 'pending') order.status = 'confirmed';
+    order.paymentReference = `SEPAY-DEMO-${Date.now()}`;
+    write('orders', orders);
+    return wait(bankInstructions(order));
   },
 
   async createVnpayCheckout(payload, idempotencyKey) {
