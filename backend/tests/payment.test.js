@@ -16,9 +16,9 @@ const customer = {
   email: 'guest@example.com',
   phone: '0912345678',
   address: '1 Nguyen Hue',
-  province: 'Ho Chi Minh',
+  province: 'TP. Hồ Chí Minh',
   district: 'District 1',
-  ward: 'Ben Nghe',
+  ward: 'Sài Gòn',
 };
 
 describe('VNPay checkout and IPN', () => {
@@ -67,6 +67,7 @@ describe('VNPay checkout and IPN', () => {
 
     expect(response.body.data.providers.bank).toEqual({
       enabled: true,
+      autoConfirm: false,
       display: {
         bankName: 'Test Bank',
         bankBin: '970436',
@@ -738,8 +739,8 @@ describe('Manual payment reconciliation', () => {
         email: 'manual-payment@test.com',
         phone: '0912345678',
         address: '1 Nguyen Hue',
-        province: 'Ho Chi Minh',
-        ward: 'Ben Nghe',
+        province: 'TP. Hồ Chí Minh',
+        ward: 'Sài Gòn',
       },
       ...overrides,
     });

@@ -65,6 +65,7 @@ const prefixRoutes = [
   ['/accessories/', { title: 'Chi tiết phụ kiện', description: 'Thông tin, khả năng tương thích, giá và đánh giá phụ kiện tại TechPhone.' }],
   ['/order-success/', { title: 'Đặt hàng thành công', description: 'Thông tin xác nhận và theo dõi đơn hàng TechPhone.' }],
   ['/payment-result', { title: 'Kết quả thanh toán', description: 'Kiểm tra kết quả thanh toán đơn hàng TechPhone.' }],
+  ['/payment/bank/', { title: 'Thanh toán chuyển khoản', description: 'Quét mã VietQR để thanh toán đơn hàng TechPhone.' }],
   ['/policies/', { title: 'Chính sách mua hàng', description: 'Chính sách bảo hành, đổi trả, vận chuyển và thanh toán tại TechPhone.' }],
   ['/admin', { title: 'Quản trị cửa hàng', description: 'Khu vực quản trị TechPhone.' }],
 ];

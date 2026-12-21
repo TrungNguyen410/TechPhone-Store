@@ -59,6 +59,20 @@ class PaymentTransactionRepository extends BaseRepository {
     );
   }
 
+  async sumPaidAmount(orderId, provider, session) {
+    const [result] = await PaymentTransaction.aggregate([
+      { $match: { orderId, provider, status: 'paid', isDeleted: false } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]).session(session || null);
+    return result?.total || 0;
+  }
+
+  async findByOrderId(orderId, provider) {
+    const docs = await PaymentTransaction.find({ orderId, provider, isDeleted: false })
+      .sort({ createdAt: 1 });
+    return docs.map((doc) => doc.toJSON());
+  }
+
   async settle(id, payload, session) {
     const doc = await PaymentTransaction.findOneAndUpdate(
       { _id: id, status: { $ne: 'paid' } },

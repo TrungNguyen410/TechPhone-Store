@@ -74,6 +74,10 @@ export function AuthProvider({ children }) {
     const session = persistSession(await authApi.login(credentials));
     return mergeLocalWishlist(session);
   }, [mergeLocalWishlist, persistSession]);
+  const socialLogin = useCallback(async (provider, token) => {
+    const session = persistSession(await authApi.socialLogin(provider, token));
+    return mergeLocalWishlist(session);
+  }, [mergeLocalWishlist, persistSession]);
   const requestRegistrationOtp = useCallback((payload) => authApi.requestRegistrationOtp(payload), []);
   const verifyRegistrationOtp = useCallback(
     async (payload) => {
@@ -94,7 +98,15 @@ export function AuthProvider({ children }) {
   );
 
   const changePassword = useCallback(
-    (payload) => authApi.changePassword(user.id, payload),
+    async (payload) => {
+      const result = await authApi.changePassword(user.id, payload);
+      if (user.hasPassword === false) {
+        const nextUser = { ...user, hasPassword: true };
+        setUser(nextUser);
+        storage.set(STORAGE_KEYS.currentUser, nextUser);
+      }
+      return result;
+    },
     [user],
   );
 
@@ -127,6 +139,7 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(user && token),
       isAdmin: user?.role === 'admin',
       login,
+      socialLogin,
       requestRegistrationOtp,
       verifyRegistrationOtp,
       logout,
@@ -136,7 +149,7 @@ export function AuthProvider({ children }) {
       setWishlist,
       loadCurrentUser,
     }),
-    [changePassword, loadCurrentUser, loading, login, logout, requestRegistrationOtp, setWishlist, token, toggleWishlist, updateProfile, user, verifyRegistrationOtp],
+    [changePassword, loadCurrentUser, loading, login, logout, requestRegistrationOtp, setWishlist, socialLogin, token, toggleWishlist, updateProfile, user, verifyRegistrationOtp],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

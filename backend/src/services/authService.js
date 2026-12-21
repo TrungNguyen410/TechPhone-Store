@@ -9,6 +9,7 @@ const verificationCodeRepository = require('../repositories/verificationCodeRepo
 const userRepository = require('../repositories/userRepository');
 const otpDeliveryService = require('./otpDeliveryService');
 const { normalizeVietnamesePhone } = require('../utils/phone');
+const firebaseTokenVerifier = require('./firebaseTokenVerifier');
 
 const publicUser = (user) => (typeof user.toJSON === 'function' ? user.toJSON() : user);
 
@@ -155,11 +156,85 @@ class AuthService {
     if (!user) throw new AppError('Thông tin đăng nhập không chính xác', 401);
     if (user.status === 'locked') throw new AppError('Tài khoản đã bị khóa', 403);
     if (user.status !== 'active') throw new AppError('Tài khoản đang ngừng hoạt động', 403);
-    if (user.phoneVerified === false) throw new AppError('Số điện thoại chưa được xác thực', 403);
+    if (user.phone && user.phoneVerified === false) throw new AppError('Số điện thoại chưa được xác thực', 403);
+    if (!user.password) {
+      throw new AppError('Tài khoản này đăng nhập bằng Google/Facebook. Vui lòng chọn nút tương ứng.', 401);
+    }
 
     const passwordMatches = await bcrypt.compare(password, user.password);
     if (!passwordMatches) throw new AppError('Thông tin đăng nhập không chính xác', 401);
 
+    return this.issueSession(user);
+  }
+
+  /**
+   * Đăng nhập Google/Facebook qua Firebase:
+   * 1. Firebase UID đã liên kết → đăng nhập (thêm provider nếu vừa gộp bằng linkWithCredential).
+   * 2. Email đã thuộc tài khoản khác (ví dụ tài khoản số điện thoại) → 409, không tự gộp.
+   * 3. Chưa có → tạo tài khoản khách hàng mới (chưa có số điện thoại/mật khẩu).
+   */
+  async socialLogin(idToken) {
+    const profile = await firebaseTokenVerifier.verifyFirebaseIdToken(idToken, {
+      projectId: env.firebase.projectId,
+    });
+    const account = {
+      provider: profile.provider,
+      providerId: profile.uid,
+      email: profile.email,
+      linkedAt: new Date(),
+    };
+
+    let user = await userRepository.findByFirebaseUid(profile.uid);
+    if (user) {
+      const known = new Set((user.socialAccounts || []).map((item) => item.provider));
+      for (const provider of profile.providers || [profile.provider]) {
+        if (!known.has(provider)) {
+          user = await userRepository.addSocialAccount(user.id, { ...account, provider });
+        }
+      }
+    }
+    if (!user && profile.email) {
+      const existing = await userRepository.findByEmail(profile.email);
+      if (existing) {
+        throw new AppError(
+          'Email này đã thuộc một tài khoản TechPhone. Vui lòng đăng nhập bằng số điện thoại và mật khẩu.',
+          409,
+        );
+      }
+    }
+    if (!user) {
+      try {
+        user = await userRepository.create({
+          fullName: profile.fullName,
+          ...(profile.email
+            ? {
+                email: profile.email,
+                emailVerified: profile.emailVerified,
+                ...(profile.emailVerified ? { emailVerifiedAt: new Date() } : {}),
+              }
+            : {}),
+          avatar: profile.avatar,
+          role: 'customer',
+          status: 'active',
+          hasPassword: false,
+          phoneVerified: false,
+          socialAccounts: [account],
+        });
+      } catch (error) {
+        if (error?.code !== 11000) throw error;
+        // Hai yêu cầu đăng nhập đồng thời: yêu cầu kia đã tạo tài khoản trước.
+        user = await userRepository.findByFirebaseUid(profile.uid);
+        if (!user) {
+          throw new AppError(
+            'Email này đã thuộc một tài khoản TechPhone. Vui lòng đăng nhập bằng số điện thoại và mật khẩu.',
+            409,
+          );
+        }
+      }
+    }
+
+    if (user.status === 'locked') throw new AppError('Tài khoản đã bị khóa', 403);
+    if (user.status !== 'active') throw new AppError('Tài khoản đang ngừng hoạt động', 403);
     return this.issueSession(user);
   }
 
@@ -179,11 +254,14 @@ class AuthService {
     const user = await userRepository.findByIdWithPassword(userId);
     if (!user) throw new AppError('Không tìm thấy người dùng', 404);
 
-    const passwordMatches = await bcrypt.compare(currentPassword, user.password);
-    if (!passwordMatches) throw new AppError('Mật khẩu hiện tại không chính xác', 400);
+    // Tài khoản Google/Facebook chưa có mật khẩu được đặt mật khẩu lần đầu mà không cần mật khẩu cũ.
+    if (user.password) {
+      const passwordMatches = await bcrypt.compare(String(currentPassword || ''), user.password);
+      if (!passwordMatches) throw new AppError('Mật khẩu hiện tại không chính xác', 400);
+    }
 
     const password = await bcrypt.hash(newPassword, 12);
-    await userRepository.update(userId, { password });
+    await userRepository.update(userId, { password, hasPassword: true });
     await refreshTokenRepository.revokeUserTokens(userId);
     return { message: 'Password changed successfully' };
   }

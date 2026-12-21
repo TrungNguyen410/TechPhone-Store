@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import ForgotPassword from './ForgotPassword';
 import Register from './Register';
 
+vi.mock('../components/auth/SocialLoginButtons', () => ({ default: () => null }));
 vi.mock('../hooks/useAuth', () => ({
   useAuth: () => ({
     logout: vi.fn(),

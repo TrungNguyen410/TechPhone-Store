@@ -1214,3 +1214,341 @@ h4,
     width: 20rem;
   }
 }
+
+/* ---- Đăng nhập Google / Facebook ---- */
+.social-login {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.social-login-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-ink-subtle);
+  font-size: 12px;
+}
+
+.social-login-divider::before,
+.social-login-divider::after {
+  flex: 1;
+  height: 1px;
+  content: '';
+  background: var(--color-rule);
+}
+
+.social-login-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.social-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--color-rule-strong);
+  border-radius: 999px;
+  background: var(--color-paper-raised);
+  color: var(--color-ink);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.social-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.social-button.google svg {
+  color: var(--color-danger);
+}
+
+.social-button.facebook {
+  border-color: var(--color-brand-facebook);
+  background: var(--color-brand-facebook);
+  color: var(--color-static-white);
+}
+
+.social-button.facebook:hover:not(:disabled) {
+  background: var(--color-brand-facebook-strong);
+}
+
+.social-link-notice {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-rule-strong);
+  border-radius: 12px;
+  background: var(--color-paper-raised);
+  font-size: 14px;
+}
+
+.social-link-notice p {
+  margin: 0;
+}
+
+.social-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- Sổ địa chỉ ---- */
+.saved-address-list {
+  display: grid;
+  gap: 10px;
+}
+
+.saved-address-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-rule);
+  border-radius: 11px;
+  background: var(--color-paper-raised);
+}
+
+label.saved-address-card {
+  cursor: pointer;
+}
+
+.saved-address-card.active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.saved-address-card input[type='radio'] {
+  margin-top: 4px;
+  accent-color: var(--color-accent);
+}
+
+.saved-address-body {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+  color: var(--color-ink-muted);
+  font-size: 13px;
+}
+
+.saved-address-body > span {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.saved-address-body svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.saved-address-title {
+  align-items: center;
+  color: var(--color-ink);
+}
+
+.saved-address-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.saved-address-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.saved-address-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.saved-address-actions button.danger {
+  color: var(--color-danger);
+}
+
+.checkout-saved-addresses {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.checkout-address-toggle {
+  justify-self: start;
+  margin-bottom: 12px;
+}
+
+.checkout-address-note-inline,
+.checkout-address-loading {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--color-accent-soft);
+  color: var(--color-ink-muted);
+  font-size: 13px;
+}
+
+.address-form-hint {
+  color: var(--color-ink-subtle);
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.checkbox-field input {
+  accent-color: var(--color-accent);
+}
+
+.form-error {
+  color: var(--color-danger);
+}
+
+.address-book-form {
+  display: grid;
+  gap: 12px;
+}
+
+.address-book-form-actions,
+.sepay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.address-book-add {
+  margin-top: 14px;
+}
+
+/* ---- Ảnh đại diện ---- */
+.account-avatar {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.account-avatar.large {
+  width: 72px;
+  height: 72px;
+}
+
+.account-avatar.placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.account-avatar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.account-avatar-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.account-linked {
+  color: var(--color-ink-muted);
+}
+
+/* ---- Thanh toán SePay ---- */
+.sepay-panel {
+  display: grid;
+  gap: 18px;
+}
+
+.sepay-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 11px;
+}
+
+.sepay-status > div {
+  display: grid;
+}
+
+.sepay-status svg {
+  flex-shrink: 0;
+  font-size: 24px;
+}
+
+.sepay-status.waiting {
+  background: var(--color-warning-soft);
+}
+
+.sepay-status.success {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.sepay-status.cancelled {
+  display: grid;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.sepay-panel .bank-transfer-info > div {
+  position: relative;
+  padding-right: 36px;
+}
+
+.sepay-panel .bank-transfer-info .icon-button {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.sepay-partial {
+  margin: 0;
+  color: var(--color-warning);
+  font-weight: 650;
+}
+
+/* ---- Cảnh báo khách chuyển khoản dư (SePay) ---- */
+.admin-overpaid-warning {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-deep);
+  font-weight: 600;
+}

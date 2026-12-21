@@ -54,8 +54,16 @@ const updateProfile = [
 ];
 
 const changePassword = [
-  body('currentPassword').notEmpty().withMessage('Mật khẩu hiện tại là bắt buộc'),
+  // Bắt buộc với tài khoản đã có mật khẩu (kiểm tra ở service); tài khoản Google/Facebook đặt mật khẩu lần đầu.
+  body('currentPassword').optional().isString(),
   body('newPassword').isLength({ min: 6 }).withMessage('Mật khẩu mới phải có ít nhất 6 ký tự'),
+];
+
+const socialLogin = [
+  body('idToken')
+    .isString().withMessage('Thiếu thông tin xác thực đăng nhập')
+    .bail()
+    .isLength({ min: 100, max: 5000 }).withMessage('Thông tin xác thực đăng nhập không hợp lệ'),
 ];
 
 const refresh = [body('refreshToken').notEmpty().withMessage('Mã làm mới phiên đăng nhập là bắt buộc')];
@@ -69,6 +77,7 @@ module.exports = {
   login,
   updateProfile,
   changePassword,
+  socialLogin,
   refresh,
   logout,
 };

@@ -25,13 +25,36 @@ describe('uploadApi', () => {
     );
   });
 
-  it('disables device upload instead of writing to ephemeral server storage', async () => {
+  it('falls back to the backend upload endpoint when Cloudinary is not configured', async () => {
+    const fetcher = vi.fn();
+    const serverUploader = vi.fn().mockResolvedValue({
+      field: 'avatar',
+      url: 'http://localhost:5000/uploads/avatar/a.png',
+    });
+    const api = createUploadApi({
+      useMock: false,
+      cloudName: '',
+      uploadPreset: '',
+      fetcher,
+      serverUpload: true,
+      serverUploader,
+    });
+    const file = new File(['image'], 'a.png', { type: 'image/png' });
+
+    expect(api.supportsDeviceUpload).toBe(true);
+    await expect(api.avatar(file)).resolves.toMatchObject({ url: expect.stringContaining('/uploads/avatar/') });
+    expect(serverUploader).toHaveBeenCalledWith('avatar', file);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('disables device upload when server storage is explicitly turned off', async () => {
     const fetcher = vi.fn();
     const api = createUploadApi({
       useMock: false,
       cloudName: '',
       uploadPreset: '',
       fetcher,
+      serverUpload: false,
     });
 
     expect(api.supportsDeviceUpload).toBe(false);

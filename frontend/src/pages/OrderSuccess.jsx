@@ -5,7 +5,7 @@ import { orderApi } from '../api/orderApi';
 import EmptyState from '../components/common/EmptyState';
 import Loading from '../components/common/Loading';
 import { formatCurrency, formatDate } from '../utils/formatCurrency';
-import { getOrderStatus } from '../utils/orderStatus';
+import { getOrderStatus, getPaymentStatus } from '../utils/orderStatus';
 import { trackEvent } from '../utils/analytics';
 
 export default function OrderSuccess() {
@@ -59,6 +59,7 @@ export default function OrderSuccess() {
     );
   }
   const status = getOrderStatus(order.status);
+  const payment = getPaymentStatus(order);
 
   return (
     <main className="page-shell success-page">
@@ -67,11 +68,14 @@ export default function OrderSuccess() {
           <div className="success-icon"><FiCheck /></div>
           <span className="eyebrow">Đặt hàng thành công</span>
           <h1>Cảm ơn bạn đã mua sắm!</h1>
-          <p>Đơn hàng đã được tiếp nhận. TechPhone sẽ liên hệ xác nhận trong thời gian sớm nhất.</p>
+          <p>{order.paymentStatus === 'paid'
+            ? 'TechPhone đã nhận được thanh toán của bạn và đang chuẩn bị đơn hàng.'
+            : 'Đơn hàng đã được tiếp nhận. TechPhone sẽ liên hệ xác nhận trong thời gian sớm nhất.'}</p>
           <div className="order-highlight">
             <div><small>Mã đơn hàng</small><strong>{order.orderNumber}</strong></div>
             <div><small>Ngày đặt</small><strong>{formatDate(order.createdAt, true)}</strong></div>
             <div><small>Trạng thái</small><span className={`status-badge ${status.className}`}>{status.label}</span></div>
+            <div><small>Thanh toán</small><span className={`status-badge ${payment.className}`}>{payment.label}</span></div>
           </div>
           <div className="success-details">
             <div><h3>Thông tin người nhận</h3><p>{order.customer.fullName}</p><p>{order.customer.phone}</p><p>{order.customer.email}</p><p>{order.customer.address}</p></div>

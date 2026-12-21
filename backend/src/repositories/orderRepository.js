@@ -31,6 +31,15 @@ class OrderRepository extends BaseRepository {
     return order?.toJSON() || null;
   }
 
+  async findByOrderNumbers(orderNumbers, session) {
+    if (!orderNumbers.length) return [];
+    const orders = await Order.find({
+      isDeleted: false,
+      orderNumber: { $in: orderNumbers.map((value) => String(value).toUpperCase()) },
+    }).session(session || null);
+    return orders.map((order) => order.toJSON());
+  }
+
   async findByIdempotencyKey(idempotencyKey, session) {
     if (!idempotencyKey) return null;
     await this.ensureIndexes();

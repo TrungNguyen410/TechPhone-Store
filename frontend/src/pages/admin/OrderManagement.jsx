@@ -10,7 +10,7 @@ import Pagination from '../../components/common/Pagination';
 import AccessibleDialog from '../../components/common/AccessibleDialog';
 import { ORDER_STATUSES, PAYMENT_METHODS } from '../../utils/constants';
 import { formatCurrency, formatDate } from '../../utils/formatCurrency';
-import { getNextOrderStatuses, getOrderStatus } from '../../utils/orderStatus';
+import { getNextOrderStatuses, getOrderStatus, getPaymentStatus } from '../../utils/orderStatus';
 
 const paymentMethodLabel = (value) => PAYMENT_METHODS.find((method) => method.value === value)?.label || value;
 
@@ -168,7 +168,7 @@ export default function OrderManagement() {
     { key: 'createdAt', label: 'Ngày đặt', render: (order) => formatDate(order.createdAt, true) },
     { key: 'items', label: 'Sản phẩm', render: (order) => `${order.items.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm` },
     { key: 'total', label: 'Tổng tiền', render: (order) => <strong>{formatCurrency(order.total)}</strong> },
-    { key: 'paymentMethod', label: 'Thanh toán', render: (order) => <span className="payment-method-badge">{paymentMethodLabel(order.paymentMethod)}</span> },
+    { key: 'paymentMethod', label: 'Thanh toán', render: (order) => <><span className="payment-method-badge">{paymentMethodLabel(order.paymentMethod)}</span><small className="table-subtext">{getPaymentStatus(order).label}</small></> },
     {
       key: 'status',
       label: 'Trạng thái',
@@ -211,7 +211,7 @@ export default function OrderManagement() {
           <div className="admin-order-customer">
             <div><small>Khách hàng</small><strong>{selectedOrder.customer.fullName}</strong><span>{selectedOrder.customer.phone}</span></div>
             <div><small>Địa chỉ giao hàng</small><strong>{[selectedOrder.customer.address, selectedOrder.customer.ward, selectedOrder.customer.district, selectedOrder.customer.province].filter(Boolean).join(', ')}</strong></div>
-            <div><small>Phương thức thanh toán</small><strong>{paymentMethodLabel(selectedOrder.paymentMethod)}</strong></div>
+            <div><small>Phương thức thanh toán</small><strong>{paymentMethodLabel(selectedOrder.paymentMethod)}</strong><span>{getPaymentStatus(selectedOrder).label}</span></div>
           </div>
           {selectedOrder.items.map((item) => (
             <div className="modal-order-item" key={item.id}>
@@ -228,6 +228,11 @@ export default function OrderManagement() {
               <div><small>Thời gian</small><strong>{formatDate(selectedOrder.paymentAudit.confirmedAt, true)}</strong></div>
               <div><small>Ghi chú</small><strong>{selectedOrder.paymentAudit.note || '—'}</strong></div>
             </section>
+          )}
+          {selectedOrder.overpaidAmount > 0 && (
+            <p className="admin-overpaid-warning" role="alert">
+              Khách chuyển dư {formatCurrency(selectedOrder.overpaidAmount)} — cần hoàn lại cho khách.
+            </p>
           )}
           {['bank', 'momo'].includes(selectedOrder.paymentMethod)
             && ['pending', 'failed'].includes(selectedOrder.paymentStatus) && (

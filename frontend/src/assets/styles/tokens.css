@@ -23,6 +23,8 @@
   --color-graphite-raised: oklch(27% 0.02 255);
   --color-on-dark: oklch(94% 0.008 255);
   --color-static-white: #fff;
+  --color-brand-facebook: #1877f2;
+  --color-brand-facebook-strong: #166fe5;
   --color-ink-deep: #101828;
   --color-ink-blue: #263449;
   --color-graphite-deep: #0b1220;

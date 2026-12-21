@@ -171,6 +171,14 @@ const env = {
     authToken: process.env.TWILIO_AUTH_TOKEN || '',
     from: process.env.TWILIO_FROM || '',
   },
+  firebase: {
+    // Project ID của Firebase (Project settings → General). Dùng để kiểm tra aud/iss của ID token.
+    projectId: String(process.env.FIREBASE_PROJECT_ID || '').trim(),
+  },
+  sepay: {
+    // API key đặt trong SePay → Webhooks (kiểu chứng thực "API Key"). Tài khoản nhận tiền là BANK_*.
+    webhookApiKey: String(process.env.SEPAY_WEBHOOK_API_KEY || '').trim(),
+  },
   vnpay: {
     tmnCode: vnpayTmnCode,
     hashSecret: vnpayHashSecret,

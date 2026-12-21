@@ -30,6 +30,7 @@ router.post('/register/verify-otp', otpVerifyLimit, validators.verifyRegistratio
 router.post('/forgot-password/request-otp', otpRequestLimit, otpPhoneLimit, otpPhoneDailyLimit, validators.requestPasswordReset, validate, authController.requestPasswordReset);
 router.post('/forgot-password/reset', otpVerifyLimit, validators.resetPassword, validate, authController.resetPassword);
 router.post('/login', loginLimit, validators.login, validate, authController.login);
+router.post('/social', loginLimit, validators.socialLogin, validate, authController.socialLogin);
 router.post('/refresh', validators.refresh, validate, authController.refresh);
 router.post('/logout', validators.logout, validate, authController.logout);
 router.get('/me', protect, authController.me);

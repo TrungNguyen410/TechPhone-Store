@@ -1,5 +1,24 @@
 import { USE_MOCK } from '../utils/constants';
 import { runtimeConfig } from '../utils/runtimeConfig';
+import axiosClient from './axiosClient';
+
+// Endpoint backend tương ứng từng loại ảnh (backend/src/routes/uploadRoutes.js).
+const SERVER_UPLOAD_PATHS = {
+  adminImage: '/uploads/admin',
+  reviewImage: '/uploads/reviews',
+  avatar: '/uploads/avatar',
+};
+
+const uploadToServer = async (fieldName, file) => {
+  const formData = new FormData();
+  formData.append(fieldName, file);
+  const uploaded = await axiosClient.post(SERVER_UPLOAD_PATHS[fieldName], formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000,
+  });
+  if (!uploaded?.url) throw new Error('Máy chủ không trả về URL ảnh hợp lệ');
+  return { filename: uploaded.filename || file.name, field: fieldName, url: uploaded.url };
+};
 
 const readMockImage = (fieldName, file) =>
   new Promise((resolve, reject) => {
@@ -18,6 +37,8 @@ export const createUploadApi = ({
   cloudName = runtimeConfig.cloudinary.cloudName,
   uploadPreset = runtimeConfig.cloudinary.uploadPreset,
   fetcher = (...args) => globalThis.fetch(...args),
+  serverUpload = runtimeConfig.serverUpload,
+  serverUploader = uploadToServer,
 } = {}) => {
   const hasCloudinary = Boolean(cloudName && uploadPreset);
 
@@ -26,6 +47,8 @@ export const createUploadApi = ({
       return readMockImage(fieldName, file);
     }
     if (!hasCloudinary) {
+      // Không có Cloudinary: lưu ảnh lên chính backend (thư mục UPLOAD_DIR, cần ổ đĩa lưu trữ lâu dài).
+      if (serverUpload) return serverUploader(fieldName, file);
       throw new Error('Chưa cấu hình Cloudinary; hãy dùng URL ảnh HTTPS');
     }
 
@@ -49,9 +72,10 @@ export const createUploadApi = ({
   };
 
   return {
-    supportsDeviceUpload: useMock || hasCloudinary,
+    supportsDeviceUpload: useMock || hasCloudinary || Boolean(serverUpload),
     adminImage: (file) => uploadImage('adminImage', file),
     reviewImage: (file) => uploadImage('reviewImage', file),
+    avatar: (file) => uploadImage('avatar', file),
   };
 };
 

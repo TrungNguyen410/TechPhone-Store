@@ -38,6 +38,12 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in your environment or root .env file}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in your environment or root .env file}
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      BANK_NAME: ${BANK_NAME:-}
+      BANK_BIN: ${BANK_BIN:-}
+      BANK_ACCOUNT_NUMBER: ${BANK_ACCOUNT_NUMBER:-}
+      BANK_ACCOUNT_NAME: ${BANK_ACCOUNT_NAME:-}
+      SEPAY_WEBHOOK_API_KEY: ${SEPAY_WEBHOOK_API_KEY:-}
     ports:
       - "5000:5000"
     volumes:
@@ -59,10 +65,29 @@ services:
         VITE_USE_MOCK: "false"
         VITE_SITE_URL: http://localhost:3000
         VITE_DEPLOYMENT_TARGET: docker
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
     container_name: techphone-frontend
     restart: unless-stopped
     ports:
       - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Mở API ra Internet để SePay gọi webhook. Chỉ chạy khi .env có COMPOSE_PROFILES=ngrok (xem docs/sepay.md).
+  ngrok:
+    image: ngrok/ngrok:3-alpine
+    container_name: techphone-ngrok
+    restart: unless-stopped
+    profiles: ["ngrok"]
+    command: ["http", "backend:5000"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    ports:
+      - "127.0.0.1:4040:4040"
     depends_on:
       backend:
         condition: service_healthy

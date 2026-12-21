@@ -21,6 +21,16 @@ const createVnpayCheckout = asyncHandler(async (req, res) => {
   successResponse(res, result, 'VNPay checkout created', 201);
 });
 
+const getBankPayment = asyncHandler(async (req, res) => {
+  const result = await paymentService.getBankPayment(req.params.id, req.user);
+  successResponse(res, result, 'Bank transfer payment retrieved');
+});
+
+const sepayWebhook = asyncHandler(async (req, res) => {
+  const result = await paymentService.processSepayWebhook(req.get('Authorization'), req.body);
+  res.status(200).json(result);
+});
+
 const vnpayIpn = asyncHandler(async (req, res) => {
   const result = await paymentService.processVnpayIpn(req.query);
   res.status(200).json(result);
@@ -49,6 +59,8 @@ const reconcileManualPayment = asyncHandler(async (req, res) => {
 
 module.exports = {
   createVnpayCheckout,
+  getBankPayment,
+  sepayWebhook,
   getConfig,
   reconcileManualPayment,
   verifyVnpayResult,
