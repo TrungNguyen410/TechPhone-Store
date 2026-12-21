@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FiCamera, FiEye, FiLock, FiLogOut, FiMapPin, FiPackage, FiRefreshCcw, FiUser, FiXCircle } from 'react-icons/fi';
-import { useSearchParams } from 'react-router-dom';
+import { FiCamera, FiCreditCard, FiEye, FiLock, FiLogOut, FiMapPin, FiPackage, FiRefreshCcw, FiUser, FiXCircle } from 'react-icons/fi';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { accessoryApi } from '../api/accessoryApi';
 import { orderApi } from '../api/orderApi';
@@ -16,7 +16,7 @@ import OrderLookupPanel from '../components/order/OrderLookupPanel';
 import { useAuth } from '../hooks/useAuth';
 import { useCart } from '../hooks/useCart';
 import { formatCurrency, formatDate } from '../utils/formatCurrency';
-import { getOrderStatus } from '../utils/orderStatus';
+import { canPayByBankTransfer, getOrderStatus, getPaymentStatus } from '../utils/orderStatus';
 import { isStrongEnoughPassword, validateRequired } from '../utils/validators';
 
 const canSelfCancel = (order) =>
@@ -25,6 +25,7 @@ const canSelfCancel = (order) =>
 
 export default function Account() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { user, updateProfile, changePassword, logout } = useAuth();
   const { addToCart } = useCart();
   const [tab, setTab] = useState(searchParams.get('tab') || 'profile');
@@ -215,10 +216,10 @@ export default function Account() {
                       const status = getOrderStatus(order.status);
                       return (
                         <article key={order.id}>
-                           <div className="order-card-head"><span><small>Mã đơn</small><strong>{order.orderNumber}</strong></span><span><small>Ngày đặt</small><strong>{formatDate(order.createdAt)}</strong></span><span className={`status-badge ${status.className}`}>{status.label}</span></div>
+                           <div className="order-card-head"><span><small>Mã đơn</small><strong>{order.orderNumber}</strong></span><span><small>Ngày đặt</small><strong>{formatDate(order.createdAt)}</strong></span><span><small>Thanh toán</small><strong>{getPaymentStatus(order).label}</strong></span><span className={`status-badge ${status.className}`}>{status.label}</span></div>
                            <div className="order-preview"><img src={order.items[0].image} alt="" /><div><strong>{order.items[0].name}</strong><small>{order.items.length > 1 ? `và ${order.items.length - 1} sản phẩm khác` : `${order.items[0].quantity} sản phẩm`}</small></div><b>{formatCurrency(order.total)}</b></div>
                            {order.trackingNumber && <div className="order-shipping-note"><strong>{order.shippingProvider || 'Đơn vị giao hàng'}</strong><span>Mã vận đơn: <b>{order.trackingNumber}</b></span>{order.estimatedDelivery && <span>Dự kiến giao: {formatDate(order.estimatedDelivery, true)}</span>}</div>}
-                           <div className="order-card-actions"><button onClick={() => setSelectedOrder(order)}><FiEye /> Chi tiết</button><button disabled={reorderingId === order.id} onClick={() => reorder(order)}><FiRefreshCcw /> {reorderingId === order.id ? 'Đang thêm…' : 'Đặt lại'}</button>{canSelfCancel(order) && <button className="danger" onClick={() => setCancelOrderId(order.id)}><FiXCircle /> Hủy đơn</button>}</div>
+                           <div className="order-card-actions">{canPayByBankTransfer(order) && <button onClick={() => navigate(`/payment/bank/${order.id}`)}><FiCreditCard /> Thanh toán</button>}<button onClick={() => setSelectedOrder(order)}><FiEye /> Chi tiết</button><button disabled={reorderingId === order.id} onClick={() => reorder(order)}><FiRefreshCcw /> {reorderingId === order.id ? 'Đang thêm…' : 'Đặt lại'}</button>{canSelfCancel(order) && <button className="danger" onClick={() => setCancelOrderId(order.id)}><FiXCircle /> Hủy đơn</button>}</div>
                         </article>
                       );
                     })}
@@ -251,6 +252,7 @@ export default function Account() {
              <h2>Chi tiết đơn {selectedOrder.orderNumber}</h2>
              {selectedOrder.items.map((item) => <div className="modal-order-item" key={item.id}><img src={item.image} alt={item.name} /><span><strong>{item.name}</strong><small>{formatCurrency(item.price)} × {item.quantity}</small></span><b>{formatCurrency(item.price * item.quantity)}</b></div>)}
              {selectedOrder.trackingNumber && <div className="order-shipping-note"><strong>{selectedOrder.shippingProvider || 'Đơn vị giao hàng'}</strong><span>Mã vận đơn: <b>{selectedOrder.trackingNumber}</b></span>{selectedOrder.estimatedDelivery && <span>Dự kiến giao: {formatDate(selectedOrder.estimatedDelivery, true)}</span>}</div>}
+             <div className="success-total"><span>Trạng thái thanh toán</span><strong>{getPaymentStatus(selectedOrder).label}</strong></div>
              <div className="success-total"><span>Tổng thanh toán</span><strong>{formatCurrency(selectedOrder.total)}</strong></div>
         </AccessibleDialog>
       )}

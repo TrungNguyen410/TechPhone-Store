@@ -162,6 +162,23 @@ describe('Account profile', () => {
     expect(screen.queryByRole('button', { name: /Hủy đơn/i })).not.toBeInTheDocument();
   });
 
+  it('shows payment state and lets the customer reopen the QR only for unpaid bank orders', async () => {
+    const item = { id: 'phone-1', image: '/phone.png', name: 'Phone', price: 1000, quantity: 1, type: 'product' };
+    const base = { createdAt: '2026-08-01T08:00:00.000Z', total: 1000, items: [item] };
+    orderApiMock.getMyOrders.mockResolvedValue([
+      { ...base, id: 'o1', orderNumber: 'TPWAIT', status: 'pending', paymentMethod: 'bank', paymentStatus: 'pending' },
+      { ...base, id: 'o2', orderNumber: 'TPDONE', status: 'confirmed', paymentMethod: 'bank', paymentStatus: 'paid' },
+      { ...base, id: 'o3', orderNumber: 'TPCOD', status: 'pending', paymentMethod: 'cod', paymentStatus: 'pending' },
+    ]);
+
+    render(<MemoryRouter initialEntries={['/account?tab=orders']}><Account /></MemoryRouter>);
+
+    expect(await screen.findByText('Chưa thanh toán')).toBeInTheDocument();
+    expect(screen.getByText('Đã thanh toán')).toBeInTheDocument();
+    expect(screen.getByText('Trả tiền khi nhận hàng')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Thanh toán' })).toHaveLength(1);
+  });
+
   it('shows the friendly cancellation error from the server', async () => {
     const user = userEvent.setup();
     orderApiMock.getMyOrders.mockResolvedValue([{

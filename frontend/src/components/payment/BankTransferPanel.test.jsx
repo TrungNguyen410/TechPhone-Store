@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import BankTransferPanel, { buildVietQrUrl } from './BankTransferPanel';
+import BankTransferPanel from './BankTransferPanel';
 
 vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -14,26 +14,18 @@ const bank = {
 describe('BankTransferPanel', () => {
   afterEach(cleanup);
 
-  it('builds a VietQR image URL with account, amount and order number', () => {
-    const url = new URL(buildVietQrUrl({ ...bank, amount: 1030000.4, content: 'TP2612070001' }));
-    expect(url.origin).toBe('https://img.vietqr.io');
-    expect(url.pathname).toBe('/image/970422-0123456789-compact2.png');
-    expect(url.searchParams.get('amount')).toBe('1030000');
-    expect(url.searchParams.get('addInfo')).toBe('TP2612070001');
-    expect(url.searchParams.get('accountName')).toBe('TECHPHONE STORE');
-  });
-
   it('shows the QR and transfer details for the order', () => {
     render(<BankTransferPanel bank={bank} amount={1030000} content="TP2612070001" orderNumber="TP2612070001" />);
 
-    expect(screen.getByRole('img', { name: /TP2612070001/ })).toHaveAttribute(
-      'src',
-      expect.stringContaining('img.vietqr.io/image/970422-0123456789'),
-    );
+    // QR vẽ tại chỗ bằng SVG, không tải ảnh từ máy chủ bên ngoài.
+    const qr = screen.getByRole('img', { name: /TP2612070001/ });
+    expect(qr.tagName.toLowerCase()).toBe('svg');
+    expect(qr.querySelectorAll('path').length).toBeGreaterThan(1);
+    expect(document.querySelector('img')).toBeNull();
     expect(screen.getByText('MB Bank')).toBeInTheDocument();
     expect(screen.getByText('0123456789')).toBeInTheDocument();
     expect(screen.getByText('TECHPHONE STORE')).toBeInTheDocument();
-    expect(screen.getByText('TP2612070001')).toBeInTheDocument();
+    expect(screen.getByText('TP2612070001', { selector: 'strong' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sao chép nội dung/ })).toBeInTheDocument();
   });
 

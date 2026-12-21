@@ -77,6 +77,21 @@ services:
       backend:
         condition: service_healthy
 
+  # Mở API ra Internet để SePay gọi webhook. Chỉ chạy khi .env có COMPOSE_PROFILES=ngrok (xem docs/sepay.md).
+  ngrok:
+    image: ngrok/ngrok:3-alpine
+    container_name: techphone-ngrok
+    restart: unless-stopped
+    profiles: ["ngrok"]
+    command: ["http", "backend:5000"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    ports:
+      - "127.0.0.1:4040:4040"
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   mongodb_data:
   backend_uploads:

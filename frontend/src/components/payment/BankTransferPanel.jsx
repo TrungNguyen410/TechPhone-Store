@@ -1,16 +1,8 @@
+import { QRCodeSVG } from 'qrcode.react';
 import { FiCopy } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import { formatCurrency } from '../../utils/formatCurrency';
-
-/** Ảnh VietQR (img.vietqr.io) đã điền sẵn tài khoản, số tiền và nội dung chuyển khoản. */
-export const buildVietQrUrl = ({ bankBin, accountNumber, accountName, amount, content }) => {
-  const params = new URLSearchParams({
-    amount: String(Math.max(0, Math.round(Number(amount) || 0))),
-    addInfo: content,
-    accountName: accountName || '',
-  });
-  return `https://img.vietqr.io/image/${encodeURIComponent(bankBin)}-${encodeURIComponent(accountNumber)}-compact2.png?${params.toString()}`;
-};
+import { buildVietQrPayload } from '../../utils/vietQr';
 
 const copyText = async (value, label) => {
   try {
@@ -36,12 +28,18 @@ export default function BankTransferPanel({ bank, amount, content, orderNumber }
   if (!bank?.bankBin || !bank?.accountNumber) {
     return <p className="bank-transfer-note">Cửa hàng chưa cấu hình tài khoản nhận chuyển khoản.</p>;
   }
-  const qrUrl = buildVietQrUrl({ ...bank, amount, content });
+  const qrPayload = buildVietQrPayload({ ...bank, amount, content });
 
   return (
     <div className="bank-transfer-grid">
       <div className="bank-qr-card">
-        <img src={qrUrl} alt={`Mã VietQR thanh toán đơn ${orderNumber || content}`} />
+        <QRCodeSVG
+          value={qrPayload}
+          size={205}
+          level="M"
+          marginSize={2}
+          title={`Mã VietQR thanh toán đơn ${orderNumber || content}`}
+        />
       </div>
       <div className="bank-transfer-info">
         <span>Quét mã QR hoặc chuyển khoản thủ công</span>

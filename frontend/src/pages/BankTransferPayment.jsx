@@ -9,7 +9,7 @@ import BankTransferPanel from '../components/payment/BankTransferPanel';
 import { USE_MOCK } from '../utils/constants';
 import { formatCurrency } from '../utils/formatCurrency';
 
-const POLL_INTERVAL_MS = 4000;
+const POLL_INTERVAL_MS = 3000;
 const isSettled = (payment) => ['paid', 'refund_required', 'refunded'].includes(payment?.order?.paymentStatus);
 
 export default function BankTransferPayment() {
@@ -39,13 +39,19 @@ export default function BankTransferPayment() {
   const cancelled = payment?.order?.status === 'cancelled';
   const autoConfirm = Boolean(payment?.autoConfirm);
 
-  // SePay báo tiền vào qua webhook; trang hỏi lại trạng thái đơn mỗi vài giây.
+  // SePay báo tiền vào qua webhook; trang hỏi lại trạng thái đơn mỗi vài giây, kể cả khi khách đang ở
+  // tab khác. Trình duyệt có thể tạm dừng hẹn giờ của trang ẩn, nên hỏi lại ngay khi khách quay về.
   useEffect(() => {
     if (!autoConfirm || paid || cancelled) return undefined;
-    const timer = setInterval(() => {
+    const timer = setInterval(refresh, POLL_INTERVAL_MS);
+    const refreshOnReturn = () => {
       if (document.visibilityState === 'visible') refresh();
-    }, POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
+    };
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshOnReturn);
+    };
   }, [autoConfirm, cancelled, paid, refresh]);
 
   useEffect(() => {

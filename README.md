@@ -84,7 +84,7 @@ Hướng dẫn từng bước: [`docs/social-login.md`](docs/social-login.md) (F
 | Tính năng | Biến cấu hình | Ghi chú |
 |---|---|---|
 | Đăng nhập Google/Facebook (Firebase Authentication) | Backend: `FIREBASE_PROJECT_ID`. Frontend: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | Frontend mở popup bằng `signInWithPopup`, gửi Firebase ID token tới `POST /api/auth/social`; backend tự kiểm tra chữ ký RS256 bằng `jsonwebtoken` rồi cấp JWT của shop. App ID/Secret của Facebook dán vào Firebase console. |
-| Chuyển khoản VietQR | `BANK_NAME`, `BANK_BIN`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_NAME` | Mã QR từ `img.vietqr.io`, nội dung chuyển khoản là mã đơn (`TP…`). |
+| Chuyển khoản VietQR | `BANK_NAME`, `BANK_BIN`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_NAME` | Mã VietQR vẽ ngay trên trình duyệt, nội dung chuyển khoản là mã đơn (`TP…`). |
 | SePay tự xác nhận chuyển khoản | `SEPAY_WEBHOOK_API_KEY` | Webhook `POST /api/payments/sepay/webhook`, chứng thực *API Key*. Không có key thì admin đối soát tay. |
 
 - Nút Google/Facebook chỉ hiện khi frontend có đủ 4 biến `VITE_FIREBASE_*`. Ở chế độ mock có sẵn nút demo.

@@ -2302,7 +2302,8 @@ p {
   background: var(--color-static-white);
 }
 
-.bank-qr-card img {
+.bank-qr-card img,
+.bank-qr-card svg {
   width: 100%;
   max-width: 205px;
   aspect-ratio: 1;
@@ -2461,7 +2462,7 @@ p {
 
 .order-highlight {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 28px;
   padding: 18px;
   border: 1px solid var(--border);
