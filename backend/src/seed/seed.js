@@ -287,12 +287,12 @@ const run = async () => {
     },
   ]);
   await Voucher.insertMany([
-    { _id: 'voucher-1', code: 'TECH10', type: 'percent', value: 10, minOrder: 5000000, maxDiscount: 1000000, quantity: 100, used: 12, startDate: '2026-01-01', endDate: '2026-12-31', active: true },
-    { _id: 'voucher-2', code: 'GIAM200K', type: 'fixed', value: 200000, minOrder: 3000000, maxDiscount: 200000, quantity: 200, used: 28, startDate: '2026-01-01', endDate: '2026-12-31', active: true },
-    { _id: 'voucher-3', code: 'FREESHIP', type: 'shipping', value: 30000, minOrder: 500000, maxDiscount: 30000, quantity: 500, used: 75, startDate: '2026-01-01', endDate: '2026-12-31', active: true },
+    { _id: 'voucher-1', code: 'TECH10', type: 'percent', value: 10, minOrder: 5000000, maxDiscount: 1000000, quantity: 100, used: 12, startDate: '2026-01-01', endDate: '2027-12-31', active: true },
+    { _id: 'voucher-2', code: 'GIAM200K', type: 'fixed', value: 200000, minOrder: 3000000, maxDiscount: 200000, quantity: 200, used: 28, startDate: '2026-01-01', endDate: '2027-12-31', active: true },
+    { _id: 'voucher-3', code: 'FREESHIP', type: 'shipping', value: 30000, minOrder: 500000, maxDiscount: 30000, quantity: 500, used: 75, startDate: '2026-01-01', endDate: '2027-12-31', active: true },
     { _id: 'voucher-4', code: 'EXPIRED50', type: 'percent', value: 50, minOrder: 1000000, maxDiscount: 500000, quantity: 20, used: 4, startDate: '2025-01-01', endDate: '2025-12-31', active: true },
-    { _id: 'voucher-5', code: 'USEDUP', type: 'fixed', value: 500000, minOrder: 5000000, maxDiscount: 500000, quantity: 10, used: 10, startDate: '2026-01-01', endDate: '2026-12-31', active: true },
-    { _id: 'voucher-6', code: 'OFFLINE', type: 'percent', value: 5, minOrder: 1000000, maxDiscount: 200000, quantity: 50, used: 0, startDate: '2026-01-01', endDate: '2026-12-31', active: false },
+    { _id: 'voucher-5', code: 'USEDUP', type: 'fixed', value: 500000, minOrder: 5000000, maxDiscount: 500000, quantity: 10, used: 10, startDate: '2026-01-01', endDate: '2027-12-31', active: true },
+    { _id: 'voucher-6', code: 'OFFLINE', type: 'percent', value: 5, minOrder: 1000000, maxDiscount: 200000, quantity: 50, used: 0, startDate: '2026-01-01', endDate: '2027-12-31', active: false },
   ]);
   await Banner.insertMany([
     { _id: 'banner-1', title: 'Flagship upgrade', description: 'Trade in and save up to 4 million VND', image: imageFor('Flagship upgrade', '1d4ed8'), link: '/products', position: 1, active: true },

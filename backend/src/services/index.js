@@ -1,3 +1,4 @@
+const BannerService = require('./bannerService');
 const BaseCrudService = require('./baseCrudService');
 const CatalogService = require('./catalogService');
 const TaxonomyService = require('./taxonomyService');
@@ -14,7 +15,7 @@ module.exports = {
   accessoryService: new CatalogService(accessoryRepository, { brandRepository, categoryRepository }),
   categoryService: new TaxonomyService(categoryRepository, { productRepository, accessoryRepository }),
   brandService: new TaxonomyService(brandRepository, { productRepository, accessoryRepository }),
-  bannerService: new BaseCrudService(bannerRepository),
+  bannerService: new BannerService(bannerRepository),
   contactService: new BaseCrudService(contactRepository),
   settingService: new BaseCrudService(settingRepository),
 };

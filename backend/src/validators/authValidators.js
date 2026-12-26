@@ -66,6 +66,7 @@ const socialLogin = [
     .isLength({ min: 100, max: 5000 }).withMessage('Thông tin xác thực đăng nhập không hợp lệ'),
 ];
 
+const updateWishlist = [body('items').isArray().withMessage('Danh sách yêu thích phải là một mảng')];
 const refresh = [body('refreshToken').notEmpty().withMessage('Mã làm mới phiên đăng nhập là bắt buộc')];
 const logout = [body('refreshToken').optional().isString()];
 
@@ -78,6 +79,7 @@ module.exports = {
   updateProfile,
   changePassword,
   socialLogin,
+  updateWishlist,
   refresh,
   logout,
 };

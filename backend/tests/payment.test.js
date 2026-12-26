@@ -918,4 +918,60 @@ describe('Manual payment reconciliation', () => {
     expect(persisted.paymentReference).toBe(winner.paymentReference);
     expect(persisted.paymentAudit.confirmedBy).toBe(winner.paymentAudit.confirmedBy);
   });
+
+  describe('refund confirmation', () => {
+    const refundable = { status: 'cancelled', paymentStatus: 'refund_required', paymentReference: 'BANK-IN-01' };
+    const refund = (orderId, payload, token = adminToken) => request(app)
+      .put(`/api/admin/orders/${orderId}/refund`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(payload);
+
+    it('lets an admin mark a refund_required order as refunded with server-owned audit data', async () => {
+      const order = await seedOrder(refundable);
+      const before = Date.now();
+
+      const response = await refund(order.id, { reference: 'BANK-OUT-01', note: 'Đã chuyển trả khách' }).expect(200);
+
+      expect(response.body.data).toMatchObject({
+        status: 'cancelled',
+        paymentStatus: 'refunded',
+        paymentReference: 'BANK-IN-01',
+        refundAudit: { reference: 'BANK-OUT-01', refundedBy: admin.id, note: 'Đã chuyển trả khách' },
+      });
+      expect(new Date(response.body.data.refundAudit.refundedAt).getTime()).toBeGreaterThanOrEqual(before);
+    });
+
+    it('confirms a refund only once', async () => {
+      const order = await seedOrder(refundable);
+
+      const responses = await Promise.all([
+        refund(order.id, { reference: 'BANK-OUT-01' }),
+        refund(order.id, { reference: 'BANK-OUT-02' }),
+      ]);
+
+      expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    });
+
+    it.each(['pending', 'paid', 'failed'])('rejects an order whose payment is %s', async (paymentStatus) => {
+      const order = await seedOrder({ paymentStatus });
+
+      await refund(order.id, { reference: 'BANK-OUT-01' }).expect(409);
+      expect((await Order.findById(order.id)).paymentStatus).toBe(paymentStatus);
+    });
+
+    it('requires a reference and rejects unknown fields', async () => {
+      const order = await seedOrder(refundable);
+
+      await refund(order.id, { reference: '  ' }).expect(422);
+      await refund(order.id, { reference: 'BANK-OUT-01', refundedBy: 'someone' }).expect(422);
+    });
+
+    it('rejects customers and missing orders', async () => {
+      const customer = await createUser({ email: 'refund-customer@test.com', phone: '0911000805' });
+      const token = jwt.sign({ sub: customer.id, role: customer.role }, env.jwtAccessSecret);
+
+      await refund('missing-order', { reference: 'BANK-OUT-01' }, token).expect(403);
+      await refund('missing-order', { reference: 'BANK-OUT-01' }).expect(404);
+    });
+  });
 });

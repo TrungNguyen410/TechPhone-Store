@@ -470,6 +470,23 @@ class PaymentService {
     return updatedOrder;
   }
 
+  /** Ghi nhận cửa hàng đã chuyển trả tiền cho đơn `refund_required`; không tự chuyển tiền. */
+  async confirmRefund(orderId, { reference, note = '' }, actor) {
+    const order = await orderRepository.findById(orderId);
+    if (!order) throw new AppError('Không tìm thấy đơn hàng', 404);
+
+    const updatedOrder = await orderRepository.updateState(
+      orderId,
+      { paymentStatus: 'refund_required' },
+      {
+        paymentStatus: 'refunded',
+        refundAudit: { reference, refundedBy: actor.id, refundedAt: new Date(), note },
+      },
+    );
+    if (!updatedOrder) throw new AppError('Đơn hàng không ở trạng thái chờ hoàn tiền', 409);
+    return updatedOrder;
+  }
+
   verifyResultProof(proof) {
     try {
       const payload = jwt.verify(proof, env.jwtAccessSecret, {

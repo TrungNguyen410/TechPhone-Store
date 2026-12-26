@@ -111,9 +111,20 @@ const reconcilePayment = [
   body('note').optional().trim().isLength({ max: 1000 }),
 ];
 
+const confirmRefund = [
+  body().custom((payload) => {
+    if (!hasOnlyFields(payload, ['reference', 'note'])) {
+      throw new Error('Dữ liệu hoàn tiền chứa trường không được phép');
+    }
+    return true;
+  }),
+  body('reference').isString().trim().notEmpty().withMessage('Mã tham chiếu hoàn tiền là bắt buộc')
+    .isLength({ max: 150 }),
+  body('note').optional().isString().trim().isLength({ max: 1000 }),
+];
 const lookup = [
   query('orderNumber').trim().notEmpty().withMessage('Mã đơn hàng là bắt buộc'),
   query('phone').trim().notEmpty().withMessage('Số điện thoại là bắt buộc'),
 ];
 
-module.exports = { createDirect, createVnpay, update, updateStatus, reconcilePayment, lookup };
+module.exports = { createDirect, createVnpay, update, updateStatus, reconcilePayment, confirmRefund, lookup };

@@ -61,6 +61,12 @@ const orderSchema = new mongoose.Schema(
       confirmedAt: { type: Date, default: null },
       note: { type: String, default: '' },
     },
+    refundAudit: {
+      reference: { type: String, default: '' },
+      refundedBy: { type: String, ref: 'User', default: null },
+      refundedAt: { type: Date, default: null },
+      note: { type: String, default: '' },
+    },
     shippingProvider: { type: String, default: 'TechPhone Express' },
     trackingNumber: { type: String, default: '' },
     estimatedDelivery: { type: Date, default: null },

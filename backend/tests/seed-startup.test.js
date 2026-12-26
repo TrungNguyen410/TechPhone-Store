@@ -71,4 +71,23 @@ describe('seed startup safety', () => {
     }
     expect(mockHash).not.toHaveBeenCalled();
   });
+
+  it('seeds demo vouchers that stay usable through 2027', async () => {
+    process.env.NODE_ENV = 'test';
+    let resolveDone;
+    const done = new Promise((resolve) => { resolveDone = resolve; });
+    mockDisconnectDB.mockImplementationOnce(async () => resolveDone());
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+
+    require('../src/seed/seed');
+    await done;
+
+    const vouchers = mockModels.voucher.insertMany.mock.calls[0][0];
+    const endDates = Object.fromEntries(vouchers.map(({ code, endDate }) => [code, endDate]));
+    expect(endDates).toMatchObject({
+      TECH10: '2027-12-31',
+      GIAM200K: '2027-12-31',
+      FREESHIP: '2027-12-31',
+    });
+  });
 });

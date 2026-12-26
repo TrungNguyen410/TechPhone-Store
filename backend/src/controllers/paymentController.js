@@ -57,7 +57,13 @@ const reconcileManualPayment = asyncHandler(async (req, res) => {
   successResponse(res, order, 'Manual payment reconciled');
 });
 
+const confirmRefund = asyncHandler(async (req, res) => {
+  const order = await paymentService.confirmRefund(req.params.id, req.body, req.user);
+  successResponse(res, order, 'Refund confirmed');
+});
+
 module.exports = {
+  confirmRefund,
   createVnpayCheckout,
   getBankPayment,
   sepayWebhook,

@@ -17,6 +17,11 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: env.frontendUrl === '*' ? true : env.frontendUrl, credentials: true }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
+// Express 5 để req.body là undefined khi yêu cầu không có body.
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
 if (env.nodeEnv !== 'test') app.use(morgan('dev'));
 app.use('/uploads', express.static(path.resolve(process.cwd(), env.uploadDir)));
 
@@ -24,7 +29,14 @@ app.get('/api/health', (_req, res) => {
   successResponse(res, { status: 'ok', uptime: process.uptime() }, 'API is healthy');
 });
 
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument, {
+  customSiteTitle: 'TechPhone API',
+  swaggerOptions: {
+    docExpansion: 'none',
+    filter: true,
+    persistAuthorization: true,
+  },
+}));
 app.use('/api', routes);
 
 app.use(notFound);

@@ -1,5 +1,19 @@
 const AppError = require('../utils/AppError');
 const voucherRepository = require('../repositories/voucherRepository');
+const pick = require('../utils/pick');
+
+const writableFields = [
+  'code', 'type', 'value', 'minOrder', 'maxDiscount', 'quantity', 'startDate', 'endDate', 'active',
+];
+
+const assertVoucherRules = ({ type, value, startDate, endDate }) => {
+  if (type === 'percent' && Number(value) > 100) {
+    throw new AppError('Phần trăm giảm không được vượt quá 100', 422);
+  }
+  if (new Date(endDate) < new Date(startDate)) {
+    throw new AppError('Ngày kết thúc không được trước ngày bắt đầu', 422);
+  }
+};
 
 class VoucherService {
   async list() {
@@ -13,12 +27,15 @@ class VoucherService {
   }
 
   async create(payload) {
-    return voucherRepository.create({ ...payload, code: payload.code.toUpperCase() });
+    const voucher = pick(payload, writableFields);
+    assertVoucherRules(voucher);
+    return voucherRepository.create({ ...voucher, code: voucher.code.toUpperCase() });
   }
 
   async update(id, payload) {
-    const nextPayload = { ...payload };
-    if (payload.code) nextPayload.code = payload.code.toUpperCase();
+    const nextPayload = pick(payload, writableFields);
+    assertVoucherRules({ ...(await this.getById(id)), ...nextPayload });
+    if (nextPayload.code) nextPayload.code = nextPayload.code.toUpperCase();
     return voucherRepository.update(id, nextPayload);
   }
 

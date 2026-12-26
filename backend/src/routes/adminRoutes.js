@@ -72,6 +72,7 @@ router.get(
   orderController.list,
 );
 router.put('/orders/:id/payment', idParam, orderValidators.reconcilePayment, validate, paymentController.reconcileManualPayment);
+router.put('/orders/:id/refund', idParam, orderValidators.confirmRefund, validate, paymentController.confirmRefund);
 router.put('/orders/:id/status', idParam, orderValidators.updateStatus, validate, orderController.updateStatus);
 router.put('/orders/:id', idParam, orderValidators.update, validate, orderController.update);
 router.delete('/orders/:id', idParam, validate, orderController.remove);

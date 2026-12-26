@@ -155,6 +155,16 @@ src/
 └── utils/        # Format, validate, storage, constants
 ```
 
+## Tài liệu API (Swagger)
+
+Chạy backend rồi mở `http://localhost:5000/api/docs`. Tài liệu có đủ mọi endpoint, kèm ví dụ dùng dữ liệu của `npm run seed`.
+
+1. Mở `POST /auth/login`, chọn ví dụ admin hoặc khách hàng, bấm **Execute**.
+2. Sao chép `accessToken`, bấm **Authorize** và dán vào ô `bearerAuth`. Token hết hạn sau 15 phút.
+3. Gọi các API có biểu tượng ổ khóa.
+
+Mô tả API nằm trong `backend/src/docs/` (`components.js` là schema, `paths/` là endpoint theo nhóm). Khi thêm hoặc đổi route phải cập nhật tại đây; `backend/tests/swagger-coverage.test.js` sẽ báo lỗi nếu route và tài liệu lệch nhau hoặc sai quyền truy cập.
+
 ## Kết nối backend
 
 Các module trong `src/api` đã ánh xạ endpoint dự kiến cho:
