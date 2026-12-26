@@ -36,6 +36,8 @@ router.post('/logout', validators.logout, validate, authController.logout);
 router.get('/me', protect, authController.me);
 router.put('/profile', protect, validators.updateProfile, validate, authController.updateProfile);
 router.put('/change-password', protect, validators.changePassword, validate, authController.changePassword);
+router.post('/phone/request-otp', protect, otpRequestLimit, otpPhoneLimit, otpPhoneDailyLimit, validators.requestPhoneChange, validate, authController.requestPhoneChange);
+router.put('/phone', protect, otpVerifyLimit, validators.verifyPhoneChange, validate, authController.verifyPhoneChange);
 router.get('/wishlist', protect, authController.wishlist);
 router.put('/wishlist', protect, validators.updateWishlist, validate, authController.updateWishlist);
 

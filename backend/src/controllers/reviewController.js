@@ -30,6 +30,18 @@ const create = asyncHandler(async (req, res) => {
   successResponse(res, review, 'Review submitted', 201);
 });
 
+const listMine = asyncHandler(async (req, res) => {
+  successResponse(res, await reviewService.listMine(req.user.id), 'Own reviews retrieved');
+});
+
+const updateMine = asyncHandler(async (req, res) => {
+  successResponse(res, await reviewService.updateMine(req.params.id, req.body, req.user.id), 'Review updated');
+});
+
+const removeMine = asyncHandler(async (req, res) => {
+  successResponse(res, await reviewService.removeMine(req.params.id, req.user.id), 'Review deleted');
+});
+
 const update = asyncHandler(async (req, res) => {
   const dto = pick(req.body, mutationFields.reviewAdminUpdate);
   if (Object.keys(dto).length === 0) throw new AppError('Dữ liệu cập nhật không hợp lệ', 422);
@@ -52,4 +64,4 @@ const remove = asyncHandler(async (req, res) => {
   successResponse(res, result, 'Review deleted');
 });
 
-module.exports = { listPublic, listAdmin, getByProduct, getByAccessory, create, update, approve, reject, remove };
+module.exports = { listMine, updateMine, removeMine, listPublic, listAdmin, getByProduct, getByAccessory, create, update, approve, reject, remove };

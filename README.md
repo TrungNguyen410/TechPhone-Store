@@ -87,6 +87,8 @@ Hướng dẫn từng bước: [`docs/social-login.md`](docs/social-login.md) (F
 | Chuyển khoản VietQR | `BANK_NAME`, `BANK_BIN`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_NAME` | Mã VietQR vẽ ngay trên trình duyệt, nội dung chuyển khoản là mã đơn (`TP…`). |
 | SePay tự xác nhận chuyển khoản | `SEPAY_WEBHOOK_API_KEY` | Webhook `POST /api/payments/sepay/webhook`, chứng thực *API Key*. Không có key thì admin đối soát tay. |
 
+Khi backend khởi động và cứ 5 phút một lần, đơn `pending` chưa thanh toán sẽ tự hủy nếu quá hạn: VNPay sau 30 phút, chuyển khoản/MoMo sau 24 giờ. Tồn kho và lượt voucher được trả lại. Đơn COD và đơn đã nhận một phần tiền không bị hủy.
+
 - Nút Google/Facebook chỉ hiện khi frontend có đủ 4 biến `VITE_FIREBASE_*`. Ở chế độ mock có sẵn nút demo.
 - Email Google/Facebook đã thuộc một tài khoản số điện thoại → backend trả 409, không tự gộp. Khách đã vào bằng Google rồi bấm Facebook cùng email → web dùng `linkWithCredential` để gộp vào cùng tài khoản.
 - Tài khoản tạo bằng Google/Facebook chưa có số điện thoại/mật khẩu; có thể đặt mật khẩu trong *Tài khoản → Đặt mật khẩu* rồi đăng nhập bằng email.

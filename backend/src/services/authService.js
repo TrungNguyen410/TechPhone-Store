@@ -266,6 +266,39 @@ class AuthService {
     return { message: 'Password changed successfully' };
   }
 
+  /** Thêm hoặc đổi số điện thoại, bước 1: gửi OTP tới số mới. */
+  async requestPhoneChange(userId, { phone, currentPassword }) {
+    const target = normalizeVietnamesePhone(phone);
+    if (!target) throw new AppError('Số điện thoại Việt Nam không hợp lệ', 422);
+
+    const user = await userRepository.findByIdWithPassword(userId);
+    if (!user) throw new AppError('Không tìm thấy người dùng', 404);
+    // Số điện thoại dùng để đăng nhập và lấy lại mật khẩu nên phải xác nhận chủ tài khoản.
+    if (user.password && !(await bcrypt.compare(String(currentPassword || ''), user.password))) {
+      throw new AppError('Mật khẩu hiện tại không chính xác', 400);
+    }
+    if (await userRepository.findByPhone(target)) throw new AppError('Số điện thoại này đã được đăng ký', 409);
+
+    return this.storeAndDeliverOtp({
+      target,
+      channel: 'sms',
+      purpose: 'phone-change',
+      payload: { userId },
+    });
+  }
+
+  /** Bước 2: xác minh OTP rồi mới ghi số mới. */
+  async verifyPhoneChange(userId, { phone, otp }) {
+    const target = normalizeVietnamesePhone(phone);
+    if (!target) throw new AppError('Số điện thoại Việt Nam không hợp lệ', 422);
+
+    const verification = await this.verifyOtp({ target, purpose: 'phone-change', otp });
+    if (verification.payload?.userId !== userId) throw new AppError('Mã OTP không hợp lệ hoặc đã hết hạn', 400);
+    if (await userRepository.findByPhone(target)) throw new AppError('Số điện thoại này đã được đăng ký', 409);
+
+    return userRepository.update(userId, { phone: target, phoneVerified: true, phoneVerifiedAt: new Date() });
+  }
+
   async getWishlist(userId) {
     const user = await userRepository.findById(userId);
     if (!user) throw new AppError('Không tìm thấy người dùng', 404);

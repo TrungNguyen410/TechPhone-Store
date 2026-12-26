@@ -46,6 +46,14 @@ const resetPassword = [
   body('newPassword').isLength({ min: 6 }).withMessage('Mật khẩu mới phải có ít nhất 6 ký tự'),
 ];
 
+const requestPhoneChange = [
+  vietnamesePhone('phone'),
+  body('currentPassword').optional().isString(),
+];
+const verifyPhoneChange = [
+  vietnamesePhone('phone'),
+  body('otp').trim().matches(/^\d{6}$/).withMessage('Mã OTP phải gồm 6 chữ số'),
+];
 const updateProfile = [
   body('fullName').optional().trim().notEmpty().withMessage('Họ và tên không được để trống'),
   body('phone').not().exists().withMessage('Đổi số điện thoại cần một luồng xác minh OTP riêng'),
@@ -75,6 +83,8 @@ module.exports = {
   verifyRegistrationOtp,
   requestPasswordReset,
   resetPassword,
+  requestPhoneChange,
+  verifyPhoneChange,
   login,
   updateProfile,
   changePassword,

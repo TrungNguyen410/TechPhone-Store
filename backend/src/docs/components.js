@@ -19,6 +19,8 @@ const otp = string({ pattern: '^\\d{6}$', example: '123456' });
 const orderStatuses = ['pending', 'confirmed', 'shipping', 'delivered', 'completed', 'cancelled'];
 const paymentMethods = ['cod', 'bank', 'momo', 'card'];
 const paymentStatuses = ['pending', 'paid', 'failed', 'refund_required', 'refunded'];
+const transactionProviders = ['vnpay', 'sepay'];
+const transactionStatuses = ['pending', 'paid', 'failed', 'expired', 'refunded'];
 
 /** Các trường mà mọi bản ghi trong MongoDB đều trả về. */
 const record = (properties, required = []) => object(
@@ -116,6 +118,21 @@ const orderLine = {
   quantity: integer({ minimum: 1 }),
   type: enumOf(['product', 'accessory']),
 };
+
+const transaction = {
+  orderId: string(),
+  provider: enumOf(transactionProviders),
+  method: enumOf(['card', 'bank']),
+  status: enumOf(transactionStatuses),
+  amount: money(),
+  currency: string({ example: 'VND' }),
+  reference: string(),
+  providerTransactionId: string({ description: 'Mã giao dịch của VNPay hoặc ngân hàng' }),
+  bankCode: string(),
+  responseCode: string(),
+  paidAt: dateTime({ nullable: true }),
+};
+const transactionRequired = ['orderId', 'provider', 'status', 'amount', 'reference'];
 
 const reviewContent = {
   rating: integer({ minimum: 1, maximum: 5, example: 5 }),
@@ -271,6 +288,14 @@ const schemas = {
     { items: { ...arrayOf(string()), maxItems: 100, description: 'Thay thế toàn bộ danh sách', example: ['phone-1', 'accessory-1'] } },
     ['items'],
   ),
+  PhoneChangeOtpRequest: object(
+    {
+      phone: string({ description: 'Số điện thoại mới', example: '0977666555' }),
+      currentPassword: string({ description: 'Bắt buộc nếu tài khoản đã có mật khẩu', example: '123456' }),
+    },
+    ['phone'],
+  ),
+  PhoneChangeRequest: object({ phone: string({ example: '0977666555' }), otp }, ['phone', 'otp']),
   OtpRequested: object(
     {
       deliveryTarget: string({ description: 'Số nhận OTP (đã che)' }),
@@ -320,6 +345,15 @@ const schemas = {
   ),
   AddressUpdateRequest: object(addressInput, [], { additionalProperties: false }),
 
+  Province: object(
+    { code: integer({ example: 86 }), name: string({ example: 'Vĩnh Long' }), fullName: string({ example: 'Tỉnh Vĩnh Long' }) },
+    ['code', 'name', 'fullName'],
+  ),
+  Ward: object(
+    { code: integer({ example: 29242 }), name: string({ example: 'Phường Trà Vinh' }) },
+    ['code', 'name'],
+  ),
+
   // Danh mục hàng hóa
   Product: record({ ...catalogInput, ...phoneSpecs, ...catalogComputed }, catalogRequired),
   ProductRequest: object({ ...catalogInput, ...phoneSpecs }, catalogRequired),
@@ -350,6 +384,31 @@ const schemas = {
     { additionalProperties: false, description: 'Phải có ít nhất một trong id, productId, accessoryId. Giá luôn do server lấy từ database.' },
   ),
   OrderRequest: orderInput(['cod', 'bank', 'momo'], 'Mặc định `cod`. Thanh toán thẻ dùng POST /payments/vnpay/checkout.'),
+  OrderQuoteRequest: object(
+    {
+      items: { ...arrayOf(ref('OrderItemInput')), minItems: 1, maxItems: 50 },
+      province: string({ maxLength: 100, description: 'Tên tỉnh/thành lấy từ GET /locations/provinces', example: 'Vĩnh Long' }),
+      voucherCode: string({ maxLength: 50 }),
+    },
+    ['items', 'province'],
+    { additionalProperties: false },
+  ),
+  OrderQuote: object(
+    {
+      items: arrayOf(object({
+        ...orderLine,
+        productId: string({ nullable: true }),
+        accessoryId: string({ nullable: true }),
+      })),
+      subtotal: money(),
+      shippingFee: money(),
+      discount: money(),
+      total: money(),
+      voucherCode: string({ nullable: true }),
+      estimatedDeliveryDays: integer({ example: 4 }),
+    },
+    ['items', 'subtotal', 'shippingFee', 'discount', 'total', 'voucherCode', 'estimatedDeliveryDays'],
+  ),
   VnpayCheckoutRequest: orderInput(['card'], 'Luôn là `card`'),
   Order: record(
     {
@@ -389,6 +448,7 @@ const schemas = {
       note: string(),
       voucherCode: string({ nullable: true }),
       voucherUsageReleased: boolean(),
+      cancelReason: string({ description: 'Có nội dung khi hệ thống tự hủy đơn quá hạn thanh toán' }),
     },
     ['orderNumber', 'status', 'items', 'total', 'paymentMethod', 'paymentStatus', 'customer'],
   ),
@@ -466,21 +526,15 @@ const schemas = {
     bank: { ...bankAccount, nullable: true },
   }, ['order', 'paidAmount', 'remainingAmount', 'transferContent']),
   PaymentTransaction: record({
-    orderId: string(),
-    provider: enumOf(['vnpay', 'sepay']),
-    method: enumOf(['card', 'bank']),
-    status: enumOf(['pending', 'paid', 'failed', 'expired', 'refunded']),
-    amount: money(),
-    currency: string({ example: 'VND' }),
-    reference: string(),
-    providerTransactionId: string(),
+    ...transaction,
     idempotencyKey: string(),
     activeIdempotencyKey: string(),
-    bankCode: string(),
-    responseCode: string(),
     rawResponse: { type: 'object', additionalProperties: true },
-    paidAt: dateTime({ nullable: true }),
-  }, ['orderId', 'provider', 'status', 'amount', 'reference']),
+  }, transactionRequired),
+  AdminPaymentTransaction: record(
+    { ...transaction, orderNumber: string({ example: 'TP2612260001' }) },
+    [...transactionRequired, 'orderNumber'],
+  ),
   VnpayCheckout: object(
     {
       order: ref('Order'),
@@ -551,6 +605,7 @@ const schemas = {
     ['rating', 'comment'],
     { description: 'Gửi đúng một trong hai trường productId hoặc accessoryId.' },
   ),
+  OwnReviewUpdateRequest: object(reviewContent, [], { minProperties: 1 }),
   ReviewUpdateRequest: object({ ...reviewContent, status: reviewStatus }),
   Voucher: record(
     {
@@ -658,4 +713,4 @@ const securitySchemes = {
   },
 };
 
-module.exports = { orderStatuses, responses, schemas, securitySchemes };
+module.exports = { orderStatuses, transactionProviders, transactionStatuses, responses, schemas, securitySchemes };

@@ -201,6 +201,28 @@ class PaymentService {
     }
   }
 
+  /** Lịch sử giao dịch để admin đối soát; bỏ dữ liệu thô và khóa nội bộ. */
+  async listTransactions({ page, limit, provider, status, orderId, search } = {}) {
+    const pagination = { page: Number(page) || 1, limit: Number(limit) || 20 };
+    const keyword = String(search || '').trim();
+    const { items, total } = await paymentTransactionRepository.findAdminPage({
+      ...pagination,
+      provider,
+      status,
+      orderId,
+      search: keyword,
+      searchOrderIds: keyword ? await orderRepository.findIdsByOrderNumber(keyword) : [],
+    });
+    const orderNumbers = await orderRepository.orderNumbersByIds(items.map((item) => item.orderId));
+    return {
+      items: items.map(({ rawResponse, idempotencyKey, activeIdempotencyKey, ...item }) => ({
+        ...item,
+        orderNumber: orderNumbers.get(item.orderId) || '',
+      })),
+      pagination: { ...pagination, total, totalPages: Math.ceil(total / pagination.limit) },
+    };
+  }
+
   assertVnpayConfigured() {
     const config = this.getVnpayConfig();
     if (!config.tmnCode || !config.hashSecret) {

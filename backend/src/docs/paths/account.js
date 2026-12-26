@@ -104,7 +104,7 @@ module.exports = {
       tag: 'Account',
       role: 'user',
       summary: 'Cập nhật hồ sơ',
-      description: 'Không đổi được số điện thoại tại đây.',
+      description: 'Đổi số điện thoại dùng PUT /auth/phone.',
       requestBody: body('ProfileUpdateRequest'),
       data: ref('User'),
       errors: [422],
@@ -119,6 +119,29 @@ module.exports = {
       requestBody: body('ChangePasswordRequest'),
       data: ref('MessageResult'),
       errors: [400, 422],
+    }),
+  },
+  '/auth/phone/request-otp': {
+    post: operation({
+      tag: 'Account',
+      role: 'user',
+      summary: 'Bước 1 thêm/đổi số điện thoại: gửi OTP tới số mới',
+      description: 'Tài khoản đã có mật khẩu phải gửi `currentPassword`. Trả 409 nếu số đã thuộc một tài khoản.',
+      requestBody: body('PhoneChangeOtpRequest'),
+      status: 202,
+      data: ref('OtpRequested'),
+      errors: [400, 404, 409, 422, 429, 503],
+    }),
+  },
+  '/auth/phone': {
+    put: operation({
+      tag: 'Account',
+      role: 'user',
+      summary: 'Bước 2 thêm/đổi số điện thoại: xác minh OTP',
+      description: 'Từ lần sau đăng nhập bằng số mới.',
+      requestBody: body('PhoneChangeRequest'),
+      data: ref('User'),
+      errors: [400, 409, 422, 429],
     }),
   },
   '/auth/wishlist': {

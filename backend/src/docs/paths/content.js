@@ -11,6 +11,7 @@ const moderateReview = (summary) => ({
     tag: 'Admin - Reviews',
     role: 'admin',
     summary,
+    description: 'Điểm sao của sản phẩm được tính lại từ các đánh giá đã duyệt.',
     parameters: [pathParam('id', 'review-1')],
     noBody: true,
     data: ref('Review'),
@@ -55,6 +56,31 @@ module.exports = {
       status: 201,
       data: ref('Review'),
       errors: [404, 409, 422],
+    }),
+  },
+  '/reviews/me': {
+    get: operation({
+      tag: 'Reviews', role: 'user', summary: 'Đánh giá của tôi, gồm cả chưa duyệt', data: arrayOf(ref('Review')),
+    }),
+  },
+  '/reviews/me/{id}': {
+    put: operation({
+      tag: 'Reviews',
+      role: 'user',
+      summary: 'Sửa đánh giá của tôi',
+      description: 'Đánh giá quay về `pending` để admin duyệt lại.',
+      parameters: [pathParam('id', 'review-1')],
+      requestBody: body('OwnReviewUpdateRequest', { rating: 4, comment: 'Dùng một tháng vẫn mượt, pin ổn.' }),
+      data: ref('Review'),
+      errors: [404, 422],
+    }),
+    delete: operation({
+      tag: 'Reviews',
+      role: 'user',
+      summary: 'Xóa đánh giá của tôi',
+      parameters: [pathParam('id', 'review-1')],
+      data: ref('DeleteResult'),
+      errors: [404],
     }),
   },
   '/reviews/product/{productId}': {

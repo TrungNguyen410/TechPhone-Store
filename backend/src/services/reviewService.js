@@ -7,6 +7,7 @@ const pick = require('../utils/pick');
 
 const reviewCreateFields = ['productId', 'accessoryId', 'rating', 'comment', 'images'];
 const reviewUpdateFields = ['rating', 'comment', 'images', 'status'];
+const ownReviewFields = ['rating', 'comment', 'images'];
 
 class ReviewService {
   async listPublic() {
@@ -68,24 +69,62 @@ class ReviewService {
     }
   }
 
+  async listMine(userId) {
+    return reviewRepository.findAll({ userId }, { sort: { createdAt: -1 } });
+  }
+
+  async findOrFail(id, userId) {
+    const review = await reviewRepository.findById(id);
+    if (!review || (userId && review.userId !== userId)) throw new AppError('Không tìm thấy đánh giá', 404);
+    return review;
+  }
+
+  /** Điểm của sản phẩm/phụ kiện là trung bình các đánh giá đã duyệt; chưa có đánh giá thì bằng 0. */
+  async refreshRating(review) {
+    const repository = review.accessoryId ? accessoryRepository : productRepository;
+    const rating = await reviewRepository.averageApprovedRating(review);
+    await repository.setRating(review.accessoryId || review.productId, rating);
+  }
+
+  async applyUpdate(review, changes) {
+    const updated = await reviewRepository.update(review.id, changes);
+    if ([review.status, updated.status].includes('approved')) await this.refreshRating(review);
+    return updated;
+  }
+
+  async applyRemoval(review) {
+    const result = await reviewRepository.softDelete(review.id);
+    if (review.status === 'approved') await this.refreshRating(review);
+    return result;
+  }
+
   async update(id, payload) {
     const dto = pick(payload, reviewUpdateFields);
     if (Object.keys(dto).length === 0) throw new AppError('Dữ liệu cập nhật không hợp lệ', 422);
-    return reviewRepository.update(id, dto);
+    return this.applyUpdate(await this.findOrFail(id), dto);
+  }
+
+  /** Khách sửa đánh giá của mình thì đánh giá phải được duyệt lại. */
+  async updateMine(id, payload, userId) {
+    const dto = pick(payload, ownReviewFields);
+    if (Object.keys(dto).length === 0) throw new AppError('Dữ liệu cập nhật không hợp lệ', 422);
+    return this.applyUpdate(await this.findOrFail(id, userId), { ...dto, status: 'pending' });
   }
 
   async approve(id) {
-    return reviewRepository.update(id, { status: 'approved' });
+    return this.applyUpdate(await this.findOrFail(id), { status: 'approved' });
   }
 
   async reject(id) {
-    return reviewRepository.update(id, { status: 'rejected' });
+    return this.applyUpdate(await this.findOrFail(id), { status: 'rejected' });
   }
 
   async remove(id) {
-    const review = await reviewRepository.findById(id);
-    if (!review) throw new AppError('Không tìm thấy đánh giá', 404);
-    return reviewRepository.softDelete(id);
+    return this.applyRemoval(await this.findOrFail(id));
+  }
+
+  async removeMine(id, userId) {
+    return this.applyRemoval(await this.findOrFail(id, userId));
   }
 }
 

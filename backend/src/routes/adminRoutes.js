@@ -39,14 +39,17 @@ const dashboardYear = [query('year').optional().isInt({ min: 1970, max: 9999 })]
 router.get('/dashboard', dashboardYear, validate, adminController.dashboard);
 
 router.get('/customers', [...adminPagination, ...adminSearch], validate, adminController.customers);
+router.get('/customers/:id', idParam, validate, adminController.customerById);
 router.put('/customers/:id', idParam, customerValidators.update, validate, adminController.updateCustomer);
 
 router.get('/products', catalogValidators.list, validate, productController.list);
+router.get('/products/:id', idParam, validate, productController.getById);
 router.post('/products', catalogValidators.create, validate, productController.create);
 router.put('/products/:id', idParam, catalogValidators.update, validate, productController.update);
 router.delete('/products/:id', idParam, validate, productController.remove);
 
 router.get('/accessories', catalogValidators.list, validate, accessoryController.list);
+router.get('/accessories/:id', idParam, validate, accessoryController.getById);
 router.post('/accessories', catalogValidators.create, validate, accessoryController.create);
 router.put('/accessories/:id', idParam, catalogValidators.update, validate, accessoryController.update);
 router.delete('/accessories/:id', idParam, validate, accessoryController.remove);
@@ -77,6 +80,18 @@ router.put('/orders/:id/status', idParam, orderValidators.updateStatus, validate
 router.put('/orders/:id', idParam, orderValidators.update, validate, orderController.update);
 router.delete('/orders/:id', idParam, validate, orderController.remove);
 
+router.get(
+  '/payments',
+  [
+    ...adminPagination,
+    ...adminSearch,
+    query('provider').optional().isIn(['vnpay', 'sepay']),
+    query('status').optional().isIn(['pending', 'paid', 'failed', 'expired', 'refunded']),
+    query('orderId').optional().isString().trim().isLength({ max: 100 }),
+  ],
+  validate,
+  adminController.payments,
+);
 router.get('/reviews', reviewController.listAdmin);
 router.put('/reviews/:id/approve', idParam, validate, reviewController.approve);
 router.put('/reviews/:id/reject', idParam, validate, reviewController.reject);

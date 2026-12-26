@@ -84,7 +84,17 @@ const catalogPaths = ({ path, tag, schema, label, id, updateExample }) => {
       }),
       post: createOperation({ tag: `Admin - ${tag}`, ...shared }),
     },
-    [`/admin/${path}/{id}`]: itemOperations({ tag: `Admin - ${tag}`, ...shared }),
+    [`/admin/${path}/{id}`]: {
+      get: operation({
+        tag: `Admin - ${tag}`,
+        role: 'admin',
+        summary: `Chi tiết ${label}, gồm cả hàng ngừng bán`,
+        parameters: [pathParam('id', id)],
+        data: ref(schema),
+        errors: [404],
+      }),
+      ...itemOperations({ tag: `Admin - ${tag}`, ...shared }),
+    },
   };
 };
 

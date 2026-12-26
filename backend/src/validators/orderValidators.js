@@ -26,8 +26,7 @@ const checkoutDto = body().custom((payload) => {
   return true;
 });
 
-const commonCreate = [
-  checkoutDto,
+const itemRules = [
   body('items').isArray({ min: 1, max: MAX_ORDER_ITEMS })
     .withMessage(`Đơn hàng phải có từ 1 đến ${MAX_ORDER_ITEMS} dòng sản phẩm`),
   body('items.*').custom((item) => {
@@ -44,6 +43,11 @@ const commonCreate = [
     .isLength({ min: 1, max: MAX_ITEM_ID_LENGTH }),
   body('items.*.type').optional().isIn(['product', 'accessory']).withMessage('Loại mặt hàng không hợp lệ'),
   body('items.*.quantity').isInt({ min: 1, max: 20 }).withMessage('Số lượng mặt hàng không hợp lệ'),
+];
+
+const commonCreate = [
+  checkoutDto,
+  ...itemRules,
   body('customer.fullName').trim().notEmpty().isLength({ max: 120 }),
   body('customer.email').optional({ checkFalsy: true }).isEmail().normalizeEmail(),
   body('customer.phone').trim().custom((value) => Boolean(normalizeVietnamesePhone(value))),
@@ -54,6 +58,22 @@ const commonCreate = [
   body('voucherCode').optional({ checkFalsy: true }).trim().isLength({ max: 50 }),
   body('note').optional({ checkFalsy: true }).trim().isLength({ max: 1000 }),
   body('saveAddress').optional().isBoolean({ strict: true }).withMessage('Tùy chọn lưu địa chỉ không hợp lệ'),
+];
+
+const quote = [
+  body().custom((payload) => {
+    if (
+      !hasOnlyFields(payload, ['items', 'province', 'voucherCode'])
+      || !Array.isArray(payload.items)
+      || payload.items.some((item) => !hasOnlyFields(item, itemFields))
+    ) {
+      throw new Error('Dữ liệu tính giá chứa trường không được phép');
+    }
+    return true;
+  }),
+  ...itemRules,
+  body('province').isString().trim().notEmpty().withMessage('Tỉnh/thành phố là bắt buộc').isLength({ max: 100 }),
+  body('voucherCode').optional({ checkFalsy: true }).isString().trim().isLength({ max: 50 }),
 ];
 
 const createDirect = [
@@ -127,4 +147,4 @@ const lookup = [
   query('phone').trim().notEmpty().withMessage('Số điện thoại là bắt buộc'),
 ];
 
-module.exports = { createDirect, createVnpay, update, updateStatus, reconcilePayment, confirmRefund, lookup };
+module.exports = { quote, createDirect, createVnpay, update, updateStatus, reconcilePayment, confirmRefund, lookup };

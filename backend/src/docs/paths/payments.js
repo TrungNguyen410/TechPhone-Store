@@ -1,6 +1,7 @@
 const {
-  body, idempotencyKey, json, operation, pathParam, queryParam, ref,
+  body, idempotencyKey, json, operation, paginated, pathParam, queryParam, ref,
 } = require('../helpers');
+const { transactionProviders, transactionStatuses } = require('../components');
 
 const vnpayQuery = [
   queryParam('vnp_TxnRef', { type: 'string' }, 'Mã giao dịch của cửa hàng'),
@@ -13,6 +14,24 @@ const vnpayQuery = [
 ];
 
 module.exports = {
+  '/admin/payments': {
+    get: operation({
+      tag: 'Admin - Payments',
+      role: 'admin',
+      summary: 'Lịch sử giao dịch SePay và VNPay',
+      description: 'Mới nhất đứng đầu. Đơn đối soát thủ công không tạo giao dịch, xem `paymentAudit` của đơn.',
+      parameters: [
+        queryParam('page', { type: 'integer', minimum: 1, default: 1 }, 'Số trang'),
+        queryParam('limit', { type: 'integer', minimum: 1, maximum: 100, default: 20 }, 'Số bản ghi mỗi trang'),
+        queryParam('search', { type: 'string', maxLength: 100 }, 'Tìm theo mã đơn hoặc mã giao dịch'),
+        queryParam('provider', { type: 'string', enum: transactionProviders }, 'Lọc theo cổng thanh toán'),
+        queryParam('status', { type: 'string', enum: transactionStatuses }, 'Lọc theo trạng thái giao dịch'),
+        queryParam('orderId', { type: 'string', maxLength: 100 }, 'Lọc theo mã nội bộ của đơn'),
+      ],
+      data: paginated(ref('AdminPaymentTransaction')),
+      errors: [422],
+    }),
+  },
   '/payments/config': {
     get: operation({
       tag: 'Payments', summary: 'Các phương thức thanh toán đang bật', data: ref('PaymentConfig'),

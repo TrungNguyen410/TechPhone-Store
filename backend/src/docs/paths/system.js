@@ -1,5 +1,5 @@
 const {
-  body, operation, paginated, pathParam, queryParam, ref,
+  arrayOf, body, operation, paginated, pathParam, queryParam, ref,
 } = require('../helpers');
 
 module.exports = {
@@ -30,6 +30,14 @@ module.exports = {
     }),
   },
   '/admin/customers/{id}': {
+    get: operation({
+      tag: 'Admin - Customers',
+      role: 'admin',
+      summary: 'Chi tiết khách hàng kèm số đơn và tổng chi tiêu',
+      parameters: [pathParam('id', 'user-customer')],
+      data: ref('Customer'),
+      errors: [404],
+    }),
     put: operation({
       tag: 'Admin - Customers',
       role: 'admin',
@@ -39,6 +47,20 @@ module.exports = {
       requestBody: body('CustomerUpdateRequest', { status: 'active' }),
       data: ref('User'),
       errors: [404, 409, 422],
+    }),
+  },
+  '/locations/provinces': {
+    get: operation({
+      tag: 'Locations', summary: '34 tỉnh/thành theo danh mục từ 01/07/2025', data: arrayOf(ref('Province')),
+    }),
+  },
+  '/locations/provinces/{code}/wards': {
+    get: operation({
+      tag: 'Locations',
+      summary: 'Phường/xã của một tỉnh/thành',
+      parameters: [pathParam('code', '86', 'Mã lấy từ GET /locations/provinces')],
+      data: arrayOf(ref('Ward')),
+      errors: [404],
     }),
   },
   '/seo/sitemap.xml': {

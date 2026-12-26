@@ -36,12 +36,24 @@ const remove = (tag) => operation({
 });
 
 module.exports = {
+  '/orders/quote': {
+    post: operation({
+      tag: 'Orders',
+      summary: 'Tính trước phí giao hàng, giảm giá và tổng tiền',
+      description: 'Không tạo đơn, không giữ hàng hay lượt voucher. Trả 400 nếu thiếu hàng hoặc mã giảm giá không dùng được.',
+      requestBody: body('OrderQuoteRequest', {
+        items: [{ productId: 'phone-1', type: 'product', quantity: 1 }], province: 'Vĩnh Long', voucherCode: 'TECH10',
+      }),
+      data: ref('OrderQuote'),
+      errors: [400, 422],
+    }),
+  },
   '/orders': {
     post: operation({
       tag: 'Orders',
       role: 'user',
       summary: 'Đặt hàng (COD, chuyển khoản, MoMo)',
-      description: 'Giá, phí giao hàng và giảm giá đều do server tính. Tồn kho và lượt voucher bị trừ trong cùng một transaction.',
+      description: 'Giá, phí giao hàng và giảm giá đều do server tính. Tồn kho và lượt voucher bị trừ trong cùng một transaction. Đơn chuyển khoản/MoMo chưa thanh toán sau 24 giờ sẽ tự hủy.',
       parameters: [idempotencyKey],
       requestBody: body('OrderRequest', {
         items: [{ productId: 'phone-1', type: 'product', quantity: 1 }],

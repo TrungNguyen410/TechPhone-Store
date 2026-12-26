@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const AppError = require('../utils/AppError');
 const accessoryRepository = require('../repositories/accessoryRepository');
 const orderRepository = require('../repositories/orderRepository');
+const paymentTransactionRepository = require('../repositories/paymentTransactionRepository');
 const productRepository = require('../repositories/productRepository');
 const Accessory = require('../models/Accessory');
 const Product = require('../models/Product');
@@ -9,7 +10,10 @@ const voucherService = require('./voucherService');
 const addressService = require('./addressService');
 const withTransaction = require('../utils/withTransaction');
 const { normalizeVietnamesePhone } = require('../utils/phone');
-const { resolveAddressUnits } = require('../utils/vnAddress');
+const { findProvince, resolveAddressUnits } = require('../utils/vnAddress');
+
+const CARD_PAYMENT_WINDOW_MS = 30 * 60 * 1000;
+const TRANSFER_PAYMENT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const allowedStatuses = ['pending', 'confirmed', 'shipping', 'delivered', 'completed', 'cancelled'];
 const statusTransitions = {
@@ -199,6 +203,33 @@ class OrderService {
     return 0;
   }
 
+  calculateTotals(subtotal, shippingFee, voucher) {
+    const discount = this.calculateDiscount(voucher, subtotal, shippingFee);
+    return { subtotal, shippingFee, discount, total: Math.max(0, subtotal + shippingFee - discount) };
+  }
+
+  subtotalOf(items) {
+    return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  }
+
+  /** Tính trước giá đơn hàng; không giữ tồn kho hay lượt voucher. */
+  async quote({ items: requestedItems, province: requestedProvince, voucherCode }) {
+    const province = findProvince(requestedProvince);
+    if (!province) throw new AppError('Tỉnh/thành phố không đúng danh mục hành chính mới', 422);
+
+    const items = await this.normalizeItems(this.normalizeRequestedItems(requestedItems));
+    const subtotal = this.subtotalOf(items);
+    const shipping = this.shippingQuote({ province: province.name }, subtotal);
+    const voucher = voucherCode ? await voucherService.validate(voucherCode, subtotal) : null;
+
+    return {
+      items,
+      ...this.calculateTotals(subtotal, shipping.fee, voucher),
+      voucherCode: voucher?.code || null,
+      estimatedDeliveryDays: shipping.days,
+    };
+  }
+
   async rollbackInventory(decrements, session) {
     for (const { Model, id, quantity } of decrements) {
       await Model.updateOne(
@@ -287,14 +318,12 @@ class OrderService {
         const requestedItems = this.normalizeRequestedItems(payload.items);
         const items = await this.normalizeItems(requestedItems, session);
         if (!items.length) throw new AppError('Đơn hàng phải có ít nhất một sản phẩm', 422);
-        const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        const subtotal = this.subtotalOf(items);
         const shipping = this.shippingQuote(customer, subtotal);
-        const shippingFee = shipping.fee;
         const voucher = payload.voucherCode
           ? await voucherService.reserve(payload.voucherCode, subtotal, session)
           : null;
-        const discount = this.calculateDiscount(voucher, subtotal, shippingFee);
-        const total = Math.max(0, subtotal + shippingFee - discount);
+        const totals = this.calculateTotals(subtotal, shipping.fee, voucher);
 
         await this.decrementInventory(items, session);
         return orderRepository.create({
@@ -303,10 +332,7 @@ class OrderService {
           requestFingerprint,
           userId: user?.id || null,
           items,
-          subtotal,
-          shippingFee,
-          discount,
-          total,
+          ...totals,
           customer,
           paymentMethod,
           paymentStatus: 'pending',
@@ -468,6 +494,36 @@ class OrderService {
 
   async cancelOrder(id, user) {
     return withTransaction((session) => this.cancelOrderInSession(id, user, session));
+  }
+
+  /**
+   * Hủy đơn chưa thanh toán đã quá hạn (VNPay 30 phút, chuyển khoản/MoMo 24 giờ), trả lại kho và voucher.
+   * Đơn đã nhận một phần tiền được giữ lại để admin xử lý.
+   */
+  async cancelUnpaidOrders(now = new Date()) {
+    const expired = await orderRepository.findUnpaidBefore({
+      cardCutoff: new Date(now.getTime() - CARD_PAYMENT_WINDOW_MS),
+      transferCutoff: new Date(now.getTime() - TRANSFER_PAYMENT_WINDOW_MS),
+    });
+    let cancelled = 0;
+    for (const { id } of expired) {
+      try {
+        if (await withTransaction((session) => this.cancelUnpaidInSession(id, session))) cancelled += 1;
+      } catch (error) {
+        console.error(`Failed to cancel unpaid order ${id}:`, error);
+      }
+    }
+    return cancelled;
+  }
+
+  async cancelUnpaidInSession(id, session) {
+    const order = await orderRepository.findById(id, { session });
+    if (order?.status !== 'pending' || !['pending', 'failed'].includes(order.paymentStatus)) return false;
+    if (await paymentTransactionRepository.sumPaidAmount(id, 'sepay', session)) return false;
+
+    await this.cancelOrderInSession(id, null, session);
+    await orderRepository.updateState(id, {}, { cancelReason: 'Tự động hủy do quá hạn thanh toán' }, session);
+    return true;
   }
 
   async cancel(id, user) {
