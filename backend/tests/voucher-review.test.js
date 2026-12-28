@@ -33,7 +33,7 @@ describe('Voucher and review APIs', () => {
       maxDiscount: 1000000,
       quantity: 10,
       startDate: '2026-01-01',
-      endDate: '2026-12-31',
+      endDate: '2099-12-31',
       active: true,
     });
 
@@ -252,5 +252,60 @@ describe('Voucher and review APIs', () => {
     expect((await submit('missing-product')).status).toBe(404);
     expect((await submit('inactive-phone')).status).toBe(404);
     expect((await submit('deleted-phone')).status).toBe(404);
+  });
+
+  describe('admin voucher rules', () => {
+    const voucher = { code: 'RULES', type: 'percent', value: 10, startDate: '2027-01-01', endDate: '2027-01-31' };
+    let token;
+    const send = (method, path, payload) => request(app)[method](path)
+      .set('Authorization', `Bearer ${token}`)
+      .send(payload);
+
+    beforeEach(async () => {
+      await createUser({ email: 'voucher-admin@test.com', phone: '0900000001', role: 'admin' });
+      token = await login('0900000001');
+    });
+
+    it.each(['/api/vouchers', '/api/admin/vouchers'])('rejects a percent discount above 100 on %s', async (path) => {
+      const response = await send('post', path, { ...voucher, value: 101 });
+
+      expect(response.status).toBe(422);
+      expect(response.body.message).toBe('Phần trăm giảm không được vượt quá 100');
+    });
+
+    it('rejects an end date before the start date', async () => {
+      const response = await send('post', '/api/vouchers', { ...voucher, endDate: '2026-12-31' });
+
+      expect(response.status).toBe(422);
+      expect(response.body.message).toBe('Ngày kết thúc không được trước ngày bắt đầu');
+    });
+
+    it('accepts a 100 percent voucher that starts and ends on the same day', async () => {
+      await send('post', '/api/vouchers', { ...voucher, value: 100, endDate: voucher.startDate }).expect(201);
+    });
+
+    it('allows a fixed discount above 100', async () => {
+      await send('post', '/api/vouchers', { ...voucher, type: 'fixed', value: 200000 }).expect(201);
+    });
+
+    it('checks a partial update against the stored voucher', async () => {
+      const { id } = await Voucher.create(voucher);
+
+      await send('put', `/api/vouchers/${id}`, { value: 500 }).expect(422);
+      await send('put', `/api/admin/vouchers/${id}`, { endDate: '2026-12-31' }).expect(422);
+      await send('put', `/api/vouchers/${id}`, { type: 'fixed', value: 500 }).expect(200);
+    });
+
+    it('ignores a client supplied usage count', async () => {
+      const created = await send('post', '/api/vouchers', { ...voucher, used: 7 }).expect(201);
+      expect(created.body.data.used).toBe(0);
+
+      const updated = await send('put', `/api/vouchers/${created.body.data.id}`, { quantity: 5, used: 5 }).expect(200);
+      expect(updated.body.data).toMatchObject({ quantity: 5, used: 0 });
+    });
+
+    it('returns 404 when updating a missing voucher', async () => {
+      await send('put', '/api/vouchers/missing', { value: 5 }).expect(404);
+    });
   });
 });

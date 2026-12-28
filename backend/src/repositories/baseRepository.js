@@ -50,6 +50,10 @@ class BaseRepository {
     return toResource(doc);
   }
 
+  async setRating(id, rating) {
+    await this.model.updateOne({ _id: id, isDeleted: false }, { $set: { rating } });
+  }
+
   async softDelete(id) {
     const doc = await this.model.findOne({ _id: id, isDeleted: false });
     if (!doc) throw new AppError('Không tìm thấy dữ liệu yêu cầu', 404);

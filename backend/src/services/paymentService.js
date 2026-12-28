@@ -201,6 +201,28 @@ class PaymentService {
     }
   }
 
+  /** Lịch sử giao dịch để admin đối soát; bỏ dữ liệu thô và khóa nội bộ. */
+  async listTransactions({ page, limit, provider, status, orderId, search } = {}) {
+    const pagination = { page: Number(page) || 1, limit: Number(limit) || 20 };
+    const keyword = String(search || '').trim();
+    const { items, total } = await paymentTransactionRepository.findAdminPage({
+      ...pagination,
+      provider,
+      status,
+      orderId,
+      search: keyword,
+      searchOrderIds: keyword ? await orderRepository.findIdsByOrderNumber(keyword) : [],
+    });
+    const orderNumbers = await orderRepository.orderNumbersByIds(items.map((item) => item.orderId));
+    return {
+      items: items.map(({ rawResponse, idempotencyKey, activeIdempotencyKey, ...item }) => ({
+        ...item,
+        orderNumber: orderNumbers.get(item.orderId) || '',
+      })),
+      pagination: { ...pagination, total, totalPages: Math.ceil(total / pagination.limit) },
+    };
+  }
+
   assertVnpayConfigured() {
     const config = this.getVnpayConfig();
     if (!config.tmnCode || !config.hashSecret) {
@@ -467,6 +489,23 @@ class PaymentService {
     if (!updatedOrder) {
       throw new AppError('Trạng thái thanh toán vừa thay đổi. Vui lòng thử lại.', 409);
     }
+    return updatedOrder;
+  }
+
+  /** Ghi nhận cửa hàng đã chuyển trả tiền cho đơn `refund_required`; không tự chuyển tiền. */
+  async confirmRefund(orderId, { reference, note = '' }, actor) {
+    const order = await orderRepository.findById(orderId);
+    if (!order) throw new AppError('Không tìm thấy đơn hàng', 404);
+
+    const updatedOrder = await orderRepository.updateState(
+      orderId,
+      { paymentStatus: 'refund_required' },
+      {
+        paymentStatus: 'refunded',
+        refundAudit: { reference, refundedBy: actor.id, refundedAt: new Date(), note },
+      },
+    );
+    if (!updatedOrder) throw new AppError('Đơn hàng không ở trạng thái chờ hoàn tiền', 409);
     return updatedOrder;
   }
 

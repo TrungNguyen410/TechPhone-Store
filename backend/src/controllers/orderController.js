@@ -9,6 +9,10 @@ const create = asyncHandler(async (req, res) => {
   successResponse(res, order, 'Order created', 201);
 });
 
+const quote = asyncHandler(async (req, res) => {
+  successResponse(res, await orderService.quote(req.body), 'Order quoted');
+});
+
 const list = asyncHandler(async (req, res) => {
   const orders = await orderService.list(req.user, req.query);
   successResponse(res, orders, 'Orders retrieved');
@@ -49,4 +53,4 @@ const remove = asyncHandler(async (req, res) => {
   successResponse(res, result, 'Order deleted');
 });
 
-module.exports = { create, list, myOrders, getById, lookup, update, updateStatus, cancel, remove };
+module.exports = { create, quote, list, myOrders, getById, lookup, update, updateStatus, cancel, remove };

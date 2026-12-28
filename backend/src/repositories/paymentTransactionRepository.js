@@ -1,5 +1,6 @@
 const BaseRepository = require('./baseRepository');
 const PaymentTransaction = require('../models/PaymentTransaction');
+const { buildRegex } = require('../utils/query');
 
 class PaymentTransactionRepository extends BaseRepository {
   constructor() {
@@ -71,6 +72,28 @@ class PaymentTransactionRepository extends BaseRepository {
     const docs = await PaymentTransaction.find({ orderId, provider, isDeleted: false })
       .sort({ createdAt: 1 });
     return docs.map((doc) => doc.toJSON());
+  }
+
+  async findAdminPage({ page, limit, provider, status, orderId, search, searchOrderIds = [] }) {
+    const filter = {
+      ...(provider ? { provider } : {}),
+      ...(status ? { status } : {}),
+      ...(orderId ? { orderId } : {}),
+      ...(search
+        ? {
+            $or: [
+              { reference: buildRegex(search) },
+              { providerTransactionId: buildRegex(search) },
+              { orderId: { $in: searchOrderIds } },
+            ],
+          }
+        : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.findAll(filter, { skip: (page - 1) * limit, limit }),
+      this.count(filter),
+    ]);
+    return { items, total };
   }
 
   async settle(id, payload, session) {

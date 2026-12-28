@@ -26,6 +26,7 @@ const publicLookupTargetLimit = rateLimit({
   ].join(':'),
 });
 
+router.post('/quote', validators.quote, validate, orderController.quote);
 router.post('/', protect, validators.createDirect, validate, orderController.create);
 router.get('/', protect, orderController.list);
 router.get('/my-orders', protect, orderController.myOrders);

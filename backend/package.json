@@ -52,6 +52,7 @@
     "collectCoverageFrom": [
       "src/**/*.js",
       "!src/config/swagger.js",
+      "!src/docs/**",
       "!src/seed/**",
       "!src/scripts/**"
     ],

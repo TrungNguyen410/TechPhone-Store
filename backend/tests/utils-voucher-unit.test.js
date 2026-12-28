@@ -104,7 +104,7 @@ describe('Voucher service unit coverage', () => {
       quantity: overrides.quantity ?? 10,
       used: overrides.used ?? 0,
       startDate: overrides.startDate || '2026-01-01',
-      endDate: overrides.endDate || '2026-12-31',
+      endDate: overrides.endDate || '2099-12-31',
       active: overrides.active ?? true,
     });
 

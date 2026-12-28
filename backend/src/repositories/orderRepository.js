@@ -107,6 +107,30 @@ class OrderRepository extends BaseRepository {
     return order ? { id, deleted: true } : null;
   }
 
+  /** Đơn chờ xác nhận, chưa thanh toán, đã quá hạn theo từng phương thức. */
+  async findUnpaidBefore({ cardCutoff, transferCutoff }, limit = 100) {
+    return this.findAll({
+      status: 'pending',
+      paymentStatus: { $in: ['pending', 'failed'] },
+      $or: [
+        // Mỗi lần tạo link VNPay đều cập nhật đơn, nên updatedAt là mốc của lần thử gần nhất.
+        { paymentMethod: 'card', updatedAt: { $lte: cardCutoff } },
+        { paymentMethod: { $in: ['bank', 'momo'] }, createdAt: { $lte: transferCutoff } },
+      ],
+    }, { sort: { createdAt: 1 }, limit });
+  }
+
+  /** Mã đơn theo id, gồm cả đơn đã lưu trữ. */
+  async orderNumbersByIds(ids) {
+    const orders = await Order.find({ _id: { $in: ids } }).select('orderNumber').lean();
+    return new Map(orders.map((order) => [order._id, order.orderNumber]));
+  }
+
+  async findIdsByOrderNumber(search) {
+    const orders = await Order.find({ orderNumber: buildRegex(search) }).select('_id').lean();
+    return orders.map((order) => order._id);
+  }
+
   async findRecent(limit = 5) {
     const docs = await Order.find({ isDeleted: false }).sort({ createdAt: -1 }).limit(limit);
     return docs.map((doc) => doc.toJSON());

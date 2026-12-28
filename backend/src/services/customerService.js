@@ -35,6 +35,13 @@ class CustomerService {
     };
   }
 
+  async getById(id) {
+    const customer = await userRepository.findById(id);
+    if (!customer || customer.role !== 'customer') throw new AppError('Không tìm thấy khách hàng', 404);
+    const [totals] = await orderRepository.customerOrderTotals([id]);
+    return { ...customer, orderCount: totals?.orderCount || 0, totalSpent: totals?.totalSpent || 0 };
+  }
+
   async update(id, payload) {
     const dto = pick(payload, customerUpdateFields);
     if (Object.keys(dto).length === 0) throw new AppError('Dữ liệu cập nhật không hợp lệ', 422);

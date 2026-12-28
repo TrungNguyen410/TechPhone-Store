@@ -1,8 +1,10 @@
 import { bannerApi } from '../../api/bannerApi';
 import SimpleCrudPage from '../../components/admin/SimpleCrudPage';
 
+const adminBannerApi = { ...bannerApi, getAll: () => bannerApi.getAllAdmin() };
+
 export default function BannerManagement() {
-  return <SimpleCrudPage api={bannerApi} title="Danh sách banner" singular="Banner" createDefaults={{ title: '', description: '', image: '', link: '/products', active: true }} fields={[
+  return <SimpleCrudPage api={adminBannerApi} title="Danh sách banner" singular="Banner" createDefaults={{ title: '', description: '', image: '', link: '/products', active: true }} fields={[
     { key: 'title', label: 'Tiêu đề', required: true },
     { key: 'description', label: 'Mô tả', required: true },
     { key: 'image', label: 'Ảnh banner', type: 'image', required: true, full: true },

@@ -47,6 +47,16 @@ const changePassword = asyncHandler(async (req, res) => {
   successResponse(res, result, 'Password changed');
 });
 
+const requestPhoneChange = asyncHandler(async (req, res) => {
+  const result = await authService.requestPhoneChange(req.user.id, req.body);
+  successResponse(res, result, 'Phone change OTP sent', 202);
+});
+
+const verifyPhoneChange = asyncHandler(async (req, res) => {
+  const user = await authService.verifyPhoneChange(req.user.id, req.body);
+  successResponse(res, user, 'Phone number updated');
+});
+
 const wishlist = asyncHandler(async (req, res) => {
   const items = await authService.getWishlist(req.user.id);
   successResponse(res, items, 'Wishlist retrieved');
@@ -77,6 +87,8 @@ module.exports = {
   me,
   updateProfile,
   changePassword,
+  requestPhoneChange,
+  verifyPhoneChange,
   wishlist,
   updateWishlist,
   refresh,

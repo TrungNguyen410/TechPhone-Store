@@ -46,6 +46,14 @@ const resetPassword = [
   body('newPassword').isLength({ min: 6 }).withMessage('Mật khẩu mới phải có ít nhất 6 ký tự'),
 ];
 
+const requestPhoneChange = [
+  vietnamesePhone('phone'),
+  body('currentPassword').optional().isString(),
+];
+const verifyPhoneChange = [
+  vietnamesePhone('phone'),
+  body('otp').trim().matches(/^\d{6}$/).withMessage('Mã OTP phải gồm 6 chữ số'),
+];
 const updateProfile = [
   body('fullName').optional().trim().notEmpty().withMessage('Họ và tên không được để trống'),
   body('phone').not().exists().withMessage('Đổi số điện thoại cần một luồng xác minh OTP riêng'),
@@ -66,6 +74,7 @@ const socialLogin = [
     .isLength({ min: 100, max: 5000 }).withMessage('Thông tin xác thực đăng nhập không hợp lệ'),
 ];
 
+const updateWishlist = [body('items').isArray().withMessage('Danh sách yêu thích phải là một mảng')];
 const refresh = [body('refreshToken').notEmpty().withMessage('Mã làm mới phiên đăng nhập là bắt buộc')];
 const logout = [body('refreshToken').optional().isString()];
 
@@ -74,10 +83,13 @@ module.exports = {
   verifyRegistrationOtp,
   requestPasswordReset,
   resetPassword,
+  requestPhoneChange,
+  verifyPhoneChange,
   login,
   updateProfile,
   changePassword,
   socialLogin,
+  updateWishlist,
   refresh,
   logout,
 };

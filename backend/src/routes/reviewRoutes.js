@@ -9,6 +9,9 @@ const router = express.Router();
 const adminOnly = [protect, authorize('admin')];
 
 router.get('/', reviewController.listPublic);
+router.get('/me', protect, reviewController.listMine);
+router.put('/me/:id', protect, idParam, validators.update, validate, reviewController.updateMine);
+router.delete('/me/:id', protect, idParam, validate, reviewController.removeMine);
 router.get('/product/:productId', validators.productId, validate, reviewController.getByProduct);
 router.get('/accessory/:accessoryId', validators.accessoryId, validate, reviewController.getByAccessory);
 router.post('/', protect, validators.create, validate, reviewController.create);

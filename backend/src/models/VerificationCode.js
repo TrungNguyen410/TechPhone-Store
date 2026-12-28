@@ -6,7 +6,7 @@ const verificationCodeSchema = new mongoose.Schema(
     _id: stringId,
     target: { type: String, required: true, trim: true, index: true },
     channel: { type: String, enum: ['email', 'sms'], required: true },
-    purpose: { type: String, enum: ['register', 'password-reset'], required: true, index: true },
+    purpose: { type: String, enum: ['register', 'password-reset', 'phone-change'], required: true, index: true },
     codeHash: { type: String, required: true, select: false },
     payload: { type: mongoose.Schema.Types.Mixed, default: null },
     attempts: { type: Number, default: 0 },
